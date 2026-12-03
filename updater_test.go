@@ -85,3 +85,19 @@ func TestNormRundownHora(t *testing.T) {
 	if _, _, _, err = normRundown("hora", "", []RItem{{Title: "A", At: "25:00"}}); err == nil { t.Error("aceitou hora inválida") }
 	if m, _, out, _ := normRundown("", "22:00", []RItem{{Title: "A", Dur: 60, At: "20:00"}}); m != "" || out[0].At != "" || out[0].Dur != 60 { t.Error("modo duração mudou os blocos") }
 }
+
+func TestSetRundownRemap(t *testing.T) {
+	h := &Hub{}
+	h.rundown = &Rundown{Current: -1}
+	items := []RItem{{Title: "A", Dur: 60}, {Title: "B", Dur: 60}, {Title: "C", Dur: 60}}
+	if err := h.SetRundown("", "", items, nil); err != nil { t.Fatal(err) }
+	h.rundown.Current = 1 // "B" no ar
+	h.rundown.Log = append(h.rundown.Log, struct {
+		Index int       `json:"index"`
+		At    time.Time `json:"at"`
+	}{1, time.Now()})
+	// C, B, novo, A  → B agora é o 2º (índice 1)… move B para o fim:
+	moved := []RItem{{Title: "A", Dur: 60}, {Title: "C", Dur: 60}, {Title: "N", Dur: 60}, {Title: "B", Dur: 60}}
+	if err := h.SetRundown("", "", moved, []int{0, 2, -1, 1}); err != nil { t.Fatal(err) }
+	if h.rundown.Current != 3 || h.rundown.Log[0].Index != 3 { t.Fatalf("current %d log %d, queria 3", h.rundown.Current, h.rundown.Log[0].Index) }
+}

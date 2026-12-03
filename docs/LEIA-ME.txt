@@ -1,9 +1,17 @@
-RACK MONITOR BY DON  ·  V2.15
+RACK MONITOR BY DON  ·  V2.16
 =====================================================================
 Monitor de rack de transmissão: ATEM, HyperDeck, VideoHub e qualquer
 equipamento IP. Um único arquivo .exe — sem instalador, sem .NET,
 sem compilação no Windows e SEM ATEM SDK.
 
+
+NOVO NA V2.16 — ROTEIRO QUE SE AJUSTA SOZINHO
+---------------------------------------------------------------------
+• Arraste os blocos pelo ⠿ (ou ↑ ↓), insira com ＋, apague com ✕ ou
+  mude uma duração: os horários de depois se ajustam sozinhos.
+• 📌 hora fixa: o bloco não sai do horário (intervalo, link ao vivo);
+  o bloco antes dele estica ou encolhe.
+• Pode mexer com o programa no ar: o bloco NO AR continua o mesmo.
 
 NOVO NA V2.15 — DESTACAR O RELÓGIO EM OUTRA JANELA
 ---------------------------------------------------------------------

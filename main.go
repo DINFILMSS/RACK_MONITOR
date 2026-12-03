@@ -19,7 +19,7 @@ import (
 	"time"
 )
 
-var AppVersion = "2.15" // na compilação do GitHub vem da tag (-X main.AppVersion=…)
+var AppVersion = "2.16" // na compilação do GitHub vem da tag (-X main.AppVersion=…)
 
 //go:embed web
 var webFS embed.FS

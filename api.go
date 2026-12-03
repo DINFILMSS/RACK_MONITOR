@@ -497,9 +497,10 @@ func (h *Hub) routes(static fs.FS) *http.ServeMux {
 			Mode  string  `json:"mode"`
 			End   string  `json:"end"`
 			Items []RItem `json:"items"`
+			Remap []int   `json:"remap"`
 		}
 		if !readJSON(w, r, &b) { return }
-		if err := h.SetRundown(b.Mode, b.End, b.Items); err != nil { httpErr(w, 400, err.Error()); return }
+		if err := h.SetRundown(b.Mode, b.End, b.Items, b.Remap); err != nil { httpErr(w, 400, err.Error()); return }
 		writeJSON(w, ok())
 	})
 	rdAct := func(w http.ResponseWriter, r *http.Request) {
