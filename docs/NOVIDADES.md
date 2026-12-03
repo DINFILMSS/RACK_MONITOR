@@ -1,4 +1,10 @@
-## Novidades da V2.14
+## Novidades da V2.15
+
+- **Destacar o relógio em outra janela**: o botão **⧉ DESTACAR** (no RELÓGIO e no quadro do PAINEL) abre só o relógio numa janela separada, chamada "RELÓGIO · RACK MONITOR". Dá para compartilhar só essa janela (Zoom, Meet, Teams, OBS, telão) e continuar usando as outras telas do painel no notebook.
+- A janela destacada não mostra menu, faixas de alerta, avisos nem toca som. Os botões (◀, PRÓXIMO, ESCONDER LISTA, TELA CHEIA) ficam bem apagados e acendem quando o mouse passa por cima. O tamanho do relógio acompanha o tamanho da janela.
+- Clicar de novo em DESTACAR reaproveita a mesma janela, sem abrir outra.
+
+## Da V2.14
 
 - **Relógio por DURAÇÃO ou por HORA DO DIA**: no RELÓGIO, em CONTAR POR, escolha **⏱ DURAÇÃO** (como antes: cada bloco tem uma duração e o relógio conta a partir do INICIAR) ou **🕐 HORA DO DIA** (cada bloco tem a hora em que entra, ex.: 20:15; aceita também 2015 ou 20h15).
 - No modo HORA DO DIA o relógio conta **até a hora do próximo bloco**, mostra **quanto falta para o programa começar**, avisa quando **já passou da hora**, e o ritmo compara com a grade (bloco que começou atrasado ou estourou o horário). A lista mostra quanto cada bloco entrou fora da hora.

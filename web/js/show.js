@@ -79,8 +79,18 @@ function rdIdle(c) {
   if (c.wait !== null && c.items.length) return { t: `COMEÇA ÀS ${c.items[0].at} · ${esc(c.items[0].title)}`, n: mmss(Math.abs(c.wait)), s: c.wait >= 0 ? "falta para começar" : "JÁ PASSOU DA HORA" };
   return { t: c.items.length ? `AGUARDANDO INÍCIO · ${c.items.length} bloco${c.items.length > 1 ? "s" : ""}` : "SEM ROTEIRO", n: "--:--", s: "" };
 }
+// abre o relógio numa janela separada (para compartilhar só ele na chamada/telão)
+window.clockPopout = () => {
+  const w = window.open(location.pathname + "#/relogio/janela", "rackdon_relogio", "popup,width=1100,height=640");
+  if (!w) toast("O navegador bloqueou a janela. Permita pop-ups para este endereço e clique de novo.", "warn");
+  else w.focus();
+};
+const soloListOn = () => { try { return localStorage.getItem("rd_soloList") !== "0"; } catch (e) { return true; } };
+window.soloList = () => { try { localStorage.setItem("rd_soloList", soloListOn() ? "0" : "1"); } catch (e) { } render(); };
+window.soloFull = () => { if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen().catch(() => { }); };
 function vClock() {
-  const tela = params[0] === "tela";
+  const solo = params[0] === "janela";
+  const tela = params[0] === "tela" || solo;
   const d = new Date();
   const c = rdCalc();
   const { r, items, started, ended, cur, prog, free, left, next, hora, sc } = c;
@@ -88,15 +98,15 @@ function vClock() {
   const st = free ? "" : cur ? (left < 0 ? "over" : left < 30 ? "soon" : "") : c.wait !== null && !ended && c.wait < 0 ? "over" : c.wait !== null && !ended && c.wait < 60 ? "soon" : "";
   const live = `<div class="clk">
     <div class="clk-now"><small>HORA</small><b class="num">${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}</b>${hora ? `<span class="clk-mode">🕐 POR HORÁRIO</span>` : ""}</div>
-    <div class="clk-blk ${st}"><small>${cur ? "BLOCO " + (r.current + 1) + "/" + items.length + " · " + esc(cur.title) + (hora && cur.at ? " · " + cur.at : "") : idle.t}</small><b class="num">${cur ? mmss(left) : idle.n}</b><span>${cur ? (free ? "tempo no bloco (sem " + (hora ? "hora de fim" : "duração definida") + ")" : left < 0 ? "ESTOURADO" : hora ? "até " + (next ? next.at : r.end) : "restante no bloco") : idle.s}</span></div>
+    <div class="clk-blk ${st}"><small>${cur ? "BLOCO " + (r.current + 1) + "/" + items.length + " · " + esc(cur.title) + (hora && cur.at ? " · " + cur.at : "") : idle.t}</small><b class="num${(cur ? mmss(left) : idle.n).length > 6 ? " long" : ""}">${cur ? mmss(left) : idle.n}</b><span>${cur ? (free ? "tempo no bloco (sem " + (hora ? "hora de fim" : "duração definida") + ")" : left < 0 ? "ESTOURADO" : hora ? "até " + (next ? next.at : r.end) : "restante no bloco") : idle.s}</span></div>
     <div class="clk-side"><div><small>NO AR HÁ</small><b class="num">${started ? mmss(prog) : "--:--"}</b></div><div><small>PRÓXIMO</small><b>${c.nextTxt}</b></div>
       <div><small>RITMO</small><b class="num" style="color:${c.paceColor}">${c.pace}</b></div></div></div>
-    <div class="row clkbtn">${!started || ended ? `<button class="btn red big" onclick="rd('start')">▶ INICIAR PROGRAMA</button>` : `<button class="btn big" onclick="rd('prev')">◀ BLOCO ANTERIOR</button><button class="btn red big" style="flex:1" onclick="rd('next')">${next ? "PRÓXIMO BLOCO ▶ " + esc(next.title) : "■ ENCERRAR PROGRAMA"}</button>`}
-      ${tela ? `<a class="btn ghost" href="#/relogio">SAIR DA TELA CHEIA</a>` : `<a class="btn ghost" href="#/relogio/tela">TELA CHEIA</a>`}</div>
-    <div class="rdlist">${items.map((x, i) => { const st = i < r.current ? "done" : i === r.current && !ended ? "cur" : ""; const lg = (r.log || []).filter(l => l.index === i).pop();
+    ${solo ? `<div class="row clkbtn solobar">${!started || ended ? `<button class="btn red" onclick="rd('start')">▶ INICIAR</button>` : `<button class="btn" onclick="rd('prev')">◀</button><button class="btn red" onclick="rd('next')">${next ? "PRÓXIMO ▶" : "■ ENCERRAR"}</button>`}<span class="spacer"></span><button class="btn ghost" onclick="soloList()">${soloListOn() ? "ESCONDER" : "MOSTRAR"} LISTA</button><button class="btn ghost" onclick="soloFull()">⛶ TELA CHEIA</button></div>` : `<div class="row clkbtn">${!started || ended ? `<button class="btn red big" onclick="rd('start')">▶ INICIAR PROGRAMA</button>` : `<button class="btn big" onclick="rd('prev')">◀ BLOCO ANTERIOR</button><button class="btn red big" style="flex:1" onclick="rd('next')">${next ? "PRÓXIMO BLOCO ▶ " + esc(next.title) : "■ ENCERRAR PROGRAMA"}</button>`}
+      ${tela ? `<a class="btn ghost" href="#/relogio">SAIR DA TELA CHEIA</a>` : `<a class="btn ghost" href="#/relogio/tela">TELA CHEIA</a>`}<button class="btn" onclick="clockPopout()" title="Abre só o relógio numa janela separada, para compartilhar a tela dele e continuar usando o painel">⧉ DESTACAR</button></div>`}
+    ${solo && !soloListOn() ? "" : `<div class="rdlist">${items.map((x, i) => { const st = i < r.current ? "done" : i === r.current && !ended ? "cur" : ""; const lg = (r.log || []).filter(l => l.index === i).pop();
       let late = "";
       if (lg && sc) { const dl = (new Date(lg.at) - sc.at[i]) / 1000; if (Math.abs(dl) >= 15) late = ` <b style="color:${dl > 0 ? "var(--red)" : "var(--warn)"}">${dl > 0 ? "+" : "−"}${mmss(Math.abs(dl))}</b>`; }
-      return `<div class="${st}"><span class="num">${i + 1}</span><b>${esc(x.title)}</b><span class="num mu">${hora ? (x.at || "--:--") + (x.dur ? " · " + mmss(x.dur) : "") : x.dur ? mmss(x.dur) : "livre"}</span><span class="mu xs">${lg ? "início " + tm(lg.at) + late : ""}</span></div>`; }).join("") || `<div class="mu">Monte o roteiro abaixo.</div>`}</div>`;
+      return `<div class="${st}"><span class="num">${i + 1}</span><b>${esc(x.title)}</b><span class="num mu">${hora ? (x.at || "--:--") + (x.dur ? " · " + mmss(x.dur) : "") : x.dur ? mmss(x.dur) : "livre"}</span><span class="mu xs">${lg ? "início " + tm(lg.at) + late : ""}</span></div>`; }).join("") || `<div class="mu">Monte o roteiro abaixo.</div>`}</div>`}`;
   if (tela) { $("#view").innerHTML = live; return; }
   if (staticRendered !== "clk") {
     staticRendered = "clk";
@@ -195,7 +205,7 @@ function miniClockBody() {
 }
 function miniClock() {
   if (!painelClockOn()) return "";
-  return `<h2 style="margin-top:18px">RELÓGIO · ROTEIRO <span class="r"><a class="btn ghost" href="#/relogio">ABRIR</a><button class="btn ghost" title="Esconder o relógio neste aparelho" onclick="painelClockSet(false)">✕</button></span></h2>
+  return `<h2 style="margin-top:18px">RELÓGIO · ROTEIRO <span class="r"><button class="btn ghost" onclick="clockPopout()" title="Abrir só o relógio numa janela separada (para compartilhar a tela)">⧉ DESTACAR</button><a class="btn ghost" href="#/relogio">ABRIR</a><button class="btn ghost" title="Esconder o relógio neste aparelho" onclick="painelClockSet(false)">✕</button></span></h2>
     <div class="card" id="mclk">${miniClockBody()}</div>`;
 }
 // atualiza só o quadro a cada meio segundo (sem redesenhar a tela inteira)
@@ -251,7 +261,7 @@ window.rd = async a => {
     await api("POST", "/api/rundown/" + a);
   } catch (e) { toast(esc(e.message), "warn"); }
 };
-setInterval(() => { if (view === "relogio") render(); }, 500);
+setInterval(() => { if (view === "relogio" && !pointerDown) render(); }, 500);
 
 // ---------------- PÓS-PRODUÇÃO ----------------
 let posJobs = null;

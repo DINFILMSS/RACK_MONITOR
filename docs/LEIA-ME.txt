@@ -1,9 +1,15 @@
-RACK MONITOR BY DON  ·  V2.14
+RACK MONITOR BY DON  ·  V2.15
 =====================================================================
 Monitor de rack de transmissão: ATEM, HyperDeck, VideoHub e qualquer
 equipamento IP. Um único arquivo .exe — sem instalador, sem .NET,
 sem compilação no Windows e SEM ATEM SDK.
 
+
+NOVO NA V2.15 — DESTACAR O RELÓGIO EM OUTRA JANELA
+---------------------------------------------------------------------
+• Botão ⧉ DESTACAR (no RELÓGIO e no quadro do PAINEL): abre só o
+  relógio numa janela própria para compartilhar a tela dela, enquanto
+  você continua usando o painel. Sem menu, sem alertas e sem som.
 
 NOVO NA V2.14 — RELÓGIO POR DURAÇÃO OU POR HORA DO DIA
 ---------------------------------------------------------------------
