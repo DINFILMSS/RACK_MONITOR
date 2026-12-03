@@ -473,3 +473,8 @@ body.dirmode #nav,body.dirmode #statusPill,body.dirmode #recWatch,body.dirmode #
 .dirlink{font-size:13px;min-width:0;width:100%}
 #dirbox .row{flex-wrap:wrap}
 .cfg>.card{min-width:0}
+/* montar roteiro por foto / texto */
+.improw{gap:10px;padding:6px 8px;border-bottom:1px solid var(--edge)}
+.improw .num{min-width:24px}
+.spin{width:18px;height:18px;border:3px solid var(--edge2);border-top-color:var(--brand);border-radius:50%;animation:spin .8s linear infinite;display:inline-block}
+@keyframes spin{to{transform:rotate(360deg)}}

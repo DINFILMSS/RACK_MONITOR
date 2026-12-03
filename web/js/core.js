@@ -26,9 +26,22 @@ const kindName = { atem: "ATEM", hyperdeck: "HyperDeck", videohub: "VideoHub", b
 const sevTxt = { ok: "OK", warn: "ATENÇÃO", crit: "CRÍTICO", off: "DESATIVADO" };
 const TR = { record: "GRAVANDO", stopped: "PARADO", preview: "PREVIEW", play: "PLAY", forward: "AVANÇO", rewind: "RETROCESSO", jog: "JOG", shuttle: "SHUTTLE" };
 const trp = t => TR[t] || (t || "—").toUpperCase();
-let pointerDown = false;
-document.addEventListener("pointerdown", () => pointerDown = true, true);
-document.addEventListener("pointerup", () => { pointerDown = false; setTimeout(schedule, 30); }, true);
+// Enquanto um botão da tela está apertado, a tela não é redesenhada (o clique não se perde).
+// Só vale para cliques dentro do painel; rolar a página (barra de rolagem ou dedo) não conta.
+// O navegador nem sempre avisa que soltou (rolagem por toque manda pointercancel, a barra de
+// rolagem pode não mandar nada), então qualquer sinal de fim libera, e nunca passa de 3 s.
+let pointerDown = false, pointerAt = 0;
+const pointerOff = () => { if (!pointerDown) return; pointerDown = false; setTimeout(schedule, 30); };
+document.addEventListener("pointerdown", e => {
+  const t = e.target;
+  if (!t || t === document.documentElement || t === document.body || !(t.closest && t.closest("button,a,input,select,textarea,label,[onclick],[onpointerdown]"))) return;
+  pointerDown = true; pointerAt = Date.now();
+}, true);
+for (const ev of ["pointerup", "pointercancel", "dragend", "contextmenu"]) document.addEventListener(ev, pointerOff, true);
+window.addEventListener("scroll", pointerOff, { passive: true });
+window.addEventListener("blur", pointerOff);
+document.addEventListener("visibilitychange", pointerOff);
+setInterval(() => { if (pointerDown && Date.now() - pointerAt > 3000) pointerOff(); }, 500);
 const armed = () => S && S.controlEnabled && new Date(S.controlArmedUntil) > Date.now();
 
 // ---- keys da ATEM (USK por M/E e DSK) ----

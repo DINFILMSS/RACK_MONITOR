@@ -1,9 +1,19 @@
-RACK MONITOR BY DON  ·  V2.17
+RACK MONITOR BY DON  ·  V2.18
 =====================================================================
 Monitor de rack de transmissão: ATEM, HyperDeck, VideoHub e qualquer
 equipamento IP. Um único arquivo .exe — sem instalador, sem .NET,
 sem compilação no Windows e SEM ATEM SDK.
 
+
+NOVO NA V2.18 — ROTEIRO POR FOTO OU TEXTO
+---------------------------------------------------------------------
+• RELÓGIO → editor do roteiro → 📷 FOTO / TEXTO.
+• FOTO: tire foto do rundown impresso e a IA (Claude) monta os blocos
+  com horários e durações. Precisa de internet e de uma chave da API
+  da Anthropic (CONFIGURAÇÃO → ROTEIRO POR FOTO). Custa centavos por foto.
+• TEXTO (sem internet, sem chave): cole o texto do roteiro (Texto ao
+  Vivo do iPhone, Google Lens, WhatsApp, Word ou Excel).
+• Sempre aparece uma tela para conferir antes de usar.
 
 NOVO NA V2.17 — LINK DO DIRETOR E SENHA DO PAINEL
 ---------------------------------------------------------------------
