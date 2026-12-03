@@ -1,4 +1,11 @@
-## Novidades da V2.13
+## Novidades da V2.14
+
+- **Relógio por DURAÇÃO ou por HORA DO DIA**: no RELÓGIO, em CONTAR POR, escolha **⏱ DURAÇÃO** (como antes: cada bloco tem uma duração e o relógio conta a partir do INICIAR) ou **🕐 HORA DO DIA** (cada bloco tem a hora em que entra, ex.: 20:15; aceita também 2015 ou 20h15).
+- No modo HORA DO DIA o relógio conta **até a hora do próximo bloco**, mostra **quanto falta para o programa começar**, avisa quando **já passou da hora**, e o ritmo compara com a grade (bloco que começou atrasado ou estourou o horário). A lista mostra quanto cada bloco entrou fora da hora.
+- Mudar a hora do 1º bloco empurra o programa inteiro. FIM DO PROGRAMA é opcional (vazio = último bloco conta para cima). Atravessa a meia-noite normalmente.
+- Trocar de modo converte o roteiro (durações viram horários e vice-versa). O COPIAR DE OUTRO DIA leva o modo e os horários junto.
+
+## Da V2.13
 
 - **Relógio do roteiro na tela PAINEL**: entre ALERTAS ATIVOS e ÚLTIMOS EVENTOS aparece o quadro RELÓGIO · ROTEIRO com a hora, o bloco atual e o tempo restante (amarelo perto do fim, vermelho se estourar, com barra de progresso), há quanto tempo está no ar, o ritmo (no tempo / atrasado / adiantado) e o próximo bloco. Botões para iniciar o programa e passar de bloco sem sair do PAINEL.
 - **Liga e desliga em cada aparelho**: o ✕ esconde o quadro naquele computador, tablet ou celular (os outros não mudam). Para mostrar de novo, clique em ⏱ RELÓGIO ao lado de ÚLTIMOS EVENTOS.

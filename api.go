@@ -493,9 +493,13 @@ func (h *Hub) routes(static fs.FS) *http.ServeMux {
 	// ---- rundown / relógio ----
 	m.HandleFunc("GET /api/rundowns", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, h.PastRundowns(40)) })
 	m.HandleFunc("PUT /api/rundown", func(w http.ResponseWriter, r *http.Request) {
-		var b struct{ Items []RItem `json:"items"` }
+		var b struct {
+			Mode  string  `json:"mode"`
+			End   string  `json:"end"`
+			Items []RItem `json:"items"`
+		}
 		if !readJSON(w, r, &b) { return }
-		if err := h.RundownAction("set", originOf(r), b.Items); err != nil { httpErr(w, 400, err.Error()); return }
+		if err := h.SetRundown(b.Mode, b.End, b.Items); err != nil { httpErr(w, 400, err.Error()); return }
 		writeJSON(w, ok())
 	})
 	rdAct := func(w http.ResponseWriter, r *http.Request) {

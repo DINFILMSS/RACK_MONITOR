@@ -70,3 +70,18 @@ func TestNearSchedule(t *testing.T) {
 	if nearSchedule([]ScheduleItem{{Time: "20:15", Days: "67"}}, mon) { t.Error("item só de fim de semana valeu na segunda") }
 	if !nearSchedule([]ScheduleItem{{Time: "20:15", Days: "1"}}, mon) { t.Error("item de segunda não valeu na segunda") }
 }
+
+func TestNormRundownHora(t *testing.T) {
+	items := []RItem{{Title: "A", At: "2000"}, {Title: "B", At: "20:15"}, {Title: "C", At: "23:50"}, {Title: "D", At: "00:20"}}
+	items[0].At = "20:00"
+	mode, end, out, err := normRundown("hora", "1:00", items)
+	if err != nil || mode != "hora" || end != "01:00" { t.Fatal(mode, end, err) }
+	want := []int{900, 3*3600 + 35*60, 1800, 2400}
+	for i, w := range want {
+		if out[i].Dur != w { t.Errorf("bloco %d: dur %d, queria %d", i, out[i].Dur, w) }
+	}
+	if _, _, out, _ = normRundown("hora", "", out); out[3].Dur != 0 { t.Error("último sem fim deveria ser livre") }
+	if _, _, _, err = normRundown("hora", "", []RItem{{Title: "A", At: "20:00"}, {Title: "B", At: "19:00"}}); err == nil { t.Error("aceitou bloco antes do anterior") }
+	if _, _, _, err = normRundown("hora", "", []RItem{{Title: "A", At: "25:00"}}); err == nil { t.Error("aceitou hora inválida") }
+	if m, _, out, _ := normRundown("", "22:00", []RItem{{Title: "A", Dur: 60, At: "20:00"}}); m != "" || out[0].At != "" || out[0].Dur != 60 { t.Error("modo duração mudou os blocos") }
+}

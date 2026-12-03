@@ -1,9 +1,17 @@
-RACK MONITOR BY DON  ·  V2.13
+RACK MONITOR BY DON  ·  V2.14
 =====================================================================
 Monitor de rack de transmissão: ATEM, HyperDeck, VideoHub e qualquer
 equipamento IP. Um único arquivo .exe — sem instalador, sem .NET,
 sem compilação no Windows e SEM ATEM SDK.
 
+
+NOVO NA V2.14 — RELÓGIO POR DURAÇÃO OU POR HORA DO DIA
+---------------------------------------------------------------------
+• No RELÓGIO, em CONTAR POR: ⏱ DURAÇÃO (cada bloco tem um tempo) ou
+  🕐 HORA DO DIA (cada bloco tem a hora em que entra, ex.: 20:15).
+• Por hora do dia, o relógio conta até a hora do próximo bloco, mostra
+  quanto falta para começar e se está atrasado em relação à grade.
+• Mudar a hora do 1º bloco empurra o programa inteiro.
 
 NOVO NA V2.13 — RELÓGIO DO ROTEIRO NO PAINEL
 ---------------------------------------------------------------------

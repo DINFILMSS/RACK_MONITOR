@@ -21,10 +21,13 @@ import (
 
 type RItem struct {
 	Title string `json:"title"`
-	Dur   int    `json:"dur"` // segundos planejados
+	Dur   int    `json:"dur"`          // segundos planejados
+	At    string `json:"at,omitempty"` // modo HORÁRIO: hora de início do bloco ("HH:MM" ou "HH:MM:SS")
 }
 
 type Rundown struct {
+	Mode      string    `json:"mode,omitempty"` // "" = por duração · "hora" = por horário do dia
+	End       string    `json:"end,omitempty"`  // modo HORÁRIO: hora do fim do programa (opcional)
 	Items     []RItem   `json:"items"`
 	Current   int       `json:"current"` // -1 = não começou
 	StartedAt time.Time `json:"startedAt"`
@@ -55,6 +58,72 @@ func (h *Hub) saveRundown() {
 	if p == "" { return }
 	h.mu.Lock(); b, _ := json.MarshalIndent(h.rundown, "", "  "); h.mu.Unlock()
 	_ = os.WriteFile(p, b, 0o644)
+}
+
+// parseClock: "HH:MM" ou "HH:MM:SS" → segundos desde a meia-noite.
+func parseClock(v string) (int, bool) {
+	p := strings.Split(strings.TrimSpace(v), ":")
+	if len(p) < 2 || len(p) > 3 { return 0, false }
+	lim := []int{23, 59, 59}
+	t := 0
+	for i, x := range p {
+		n, err := strconv.Atoi(x)
+		if err != nil || n < 0 || n > lim[i] { return 0, false }
+		t = t*60 + n
+	}
+	if len(p) == 2 { t *= 60 }
+	return t, true
+}
+
+func fmtClock(s int) string {
+	s = ((s % 86400) + 86400) % 86400
+	if s%60 != 0 { return fmt.Sprintf("%02d:%02d:%02d", s/3600, s/60%60, s%60) }
+	return fmt.Sprintf("%02d:%02d", s/3600, s/60%60)
+}
+
+// normRundown confere o modo HORÁRIO e recalcula as durações a partir das horas
+// (a duração continua valendo para totais, relatórios e para copiar o roteiro).
+func normRundown(mode, end string, items []RItem) (string, string, []RItem, error) {
+	if mode != "hora" {
+		for i := range items { items[i].At = "" }
+		return "", "", items, nil
+	}
+	secs := make([]int, len(items))
+	for i, it := range items {
+		t, ok := parseClock(it.At)
+		if !ok { return "", "", nil, fmt.Errorf("bloco %d (%s): hora de início inválida — use HH:MM", i+1, it.Title) }
+		if i > 0 && t < secs[i-1] && secs[i-1]-t < 12*3600 {
+			return "", "", nil, fmt.Errorf("bloco %d (%s) começa antes do bloco anterior", i+1, it.Title)
+		}
+		secs[i] = t
+		items[i].At = fmtClock(t)
+	}
+	endS, hasEnd := -1, false
+	if strings.TrimSpace(end) != "" {
+		t, ok := parseClock(end)
+		if !ok { return "", "", nil, fmt.Errorf("hora do fim do programa inválida — use HH:MM") }
+		endS, hasEnd = t, true
+		end = fmtClock(t)
+	} else { end = "" }
+	gap := func(a, b int) int { return ((b - a) % 86400 + 86400) % 86400 } // atravessa a meia-noite
+	for i := range items {
+		switch {
+		case i+1 < len(items): items[i].Dur = gap(secs[i], secs[i+1])
+		case hasEnd: items[i].Dur = gap(secs[i], endS)
+		default: items[i].Dur = 0 // último bloco sem fim marcado = cronômetro livre
+		}
+	}
+	return "hora", end, items, nil
+}
+
+// SetRundown grava os blocos (e o modo) do roteiro.
+func (h *Hub) SetRundown(mode, end string, items []RItem) error {
+	mode, end, items, err := normRundown(mode, end, items)
+	if err != nil { return err }
+	if err := h.RundownAction("set", "", items); err != nil { return err }
+	h.mu.Lock(); h.rundown.Mode, h.rundown.End = mode, end; h.mu.Unlock()
+	h.saveRundown()
+	return nil
 }
 
 func (h *Hub) RundownAction(action, origin string, items []RItem) error {
@@ -108,13 +177,15 @@ type PastRundown struct {
 	Client  string    `json:"client"`
 	Venue   string    `json:"venue"`
 	Opened  time.Time `json:"opened"`
+	Mode    string    `json:"mode,omitempty"`
+	End     string    `json:"end,omitempty"`
 	Items   []RItem   `json:"items"`
 	Total   int       `json:"total"` // segundos planejados
 }
 
 // roteiro sugerido que a tela grava sozinha num job novo: não vale a pena oferecer para copiar
 func defaultRundown(items []RItem) bool {
-	return len(items) == 3 && items[0] == RItem{"ABERTURA", 120} && items[1] == RItem{"BLOCO 1", 900} && items[2] == RItem{"INTERVALO", 300}
+	return len(items) == 3 && items[0] == RItem{Title: "ABERTURA", Dur: 120} && items[1] == RItem{Title: "BLOCO 1", Dur: 900} && items[2] == RItem{Title: "INTERVALO", Dur: 300}
 }
 
 // PastRundowns: roteiros dos jobs anteriores (mais recentes primeiro), sem o job atual.
@@ -129,7 +200,7 @@ func (h *Hub) PastRundowns(limit int) []PastRundown {
 		if err != nil { continue }
 		var r Rundown
 		if json.Unmarshal(b, &r) != nil || len(r.Items) == 0 || defaultRundown(r.Items) { continue }
-		p := PastRundown{JobID: j.ID, JobName: j.Name, Client: j.Client, Venue: j.Venue, Opened: j.Opened, Items: r.Items}
+		p := PastRundown{JobID: j.ID, JobName: j.Name, Client: j.Client, Venue: j.Venue, Opened: j.Opened, Mode: r.Mode, End: r.End, Items: r.Items}
 		for _, it := range r.Items { p.Total += it.Dur }
 		out = append(out, p)
 		if len(out) >= limit { break }
