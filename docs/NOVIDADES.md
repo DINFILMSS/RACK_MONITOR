@@ -1,4 +1,8 @@
-## Novidades da V2.17
+## Novidades da V2.17.1
+
+- **Corrigido: o painel travava depois de rolar a página** em outro computador ou no tablet (arrastando a barra de rolagem ou rolando com o dedo). O relógio e os equipamentos paravam de atualizar até recarregar a página. Agora rolar não trava mais nada.
+
+## Da V2.17
 
 - **Link do diretor**: em CONFIGURAÇÃO → ACESSO PELA REDE, **⏱ CRIAR LINK DO DIRETOR** gera um endereço (ex.: `http://192.168.0.10:8787/d/…`) que abre **só o RELÓGIO e o ROTEIRO**. O diretor muda blocos, horários e aperta PRÓXIMO, e não vê mais nada: o monitor só manda o roteiro para esse aparelho e recusa qualquer outro pedido. Botões para copiar e mandar pelo WhatsApp. **NOVO LINK** derruba o anterior e **DESLIGAR LINK** tira o acesso na hora.
 - **Senha do painel** (opcional): com ela, os outros aparelhos da rede (tablets, celulares, telão) pedem a senha uma vez e ficam lembrados. O computador do rack nunca pede. **Ela é necessária para o bloqueio do diretor valer**: sem ela, qualquer um na rede ainda abre o painel normal. Trocar a senha desconecta os aparelhos que já tinham entrado.
