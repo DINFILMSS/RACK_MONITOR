@@ -335,7 +335,7 @@ body.wallmode main{max-width:none}
 .clk-side{gap:14px} .clk-side b{display:block;font-size:22px;margin-top:2px}
 .clkbtn{margin-top:14px} .clkbtn .btn.big{padding:16px 22px;font-size:15px}
 .rdlist{margin-top:14px;display:grid;gap:4px}
-.rdlist div{display:grid;grid-template-columns:30px 1fr 90px 110px;gap:10px;align-items:center;padding:8px 12px;background:var(--p1);border:1px solid var(--edge);border-radius:8px}
+.rdlist div{display:grid;grid-template-columns:30px 1fr auto 150px;gap:10px;align-items:center;padding:8px 12px;background:var(--p1);border:1px solid var(--edge);border-radius:8px} .rdlist div>span{white-space:nowrap}
 .rdlist div.done{opacity:.45} .rdlist div.cur{border-color:var(--red);background:linear-gradient(90deg,rgba(234,42,58,.2),var(--p1))}
 body.wallmode .clk-blk b{font-size:min(16vw,230px)}
 @media(max-width:900px){.clk{grid-template-columns:1fr}}
@@ -428,3 +428,7 @@ input[type=checkbox],input[type=radio]{accent-color:var(--brand)}
 .mclk-info b{font-size:14px}
 .mclk-next{flex:1;min-width:0}
 .mclk-next b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* relógio: modo DURAÇÃO × HORA DO DIA */
+.btn.on{background:rgba(43,240,38,.14);border-color:var(--brand);color:var(--brand)}
+.rdmode{gap:6px;align-items:center;margin:4px 0 8px}
+.clk-mode{display:block;margin-top:10px;color:var(--brand);font-size:12px;font-weight:800;letter-spacing:.14em}

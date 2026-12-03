@@ -2,7 +2,46 @@
 "use strict";
 // ---------------- RELÓGIO / RUNDOWN ----------------
 const mmss = s => { const neg = s < 0; s = Math.abs(Math.round(s)); const h = Math.floor(s / 3600); return (neg ? "−" : "") + (h ? h + ":" + pad(Math.floor(s / 60) % 60) : Math.floor(s / 60)) + ":" + pad(s % 60); };
-let rdEdit = null;
+let rdEdit = null, rdMode = "", rdEnd = "";
+// ---- modo HORÁRIO: cada bloco tem hora de início do dia ----
+const clkSec = v => { const m = /^(\d{1,2}):(\d{2})(?::(\d{2}))?$/.exec(String(v || "").trim()); return m && +m[1] < 24 && +m[2] < 60 && +(m[3] || 0) < 60 ? +m[1] * 3600 + +m[2] * 60 + +(m[3] || 0) : null; };
+const clkFmt = s => { s = ((Math.round(s) % 86400) + 86400) % 86400; return pad(Math.floor(s / 3600)) + ":" + pad(Math.floor(s / 60) % 60) + (s % 60 ? ":" + pad(s % 60) : ""); };
+// aceita "20", "2015", "20:15", "20h15", "20.15", "20:15:30"
+window.parseAt = v => {
+  v = String(v || "").trim().toLowerCase().replace(/[h.]/g, ":").replace(/:$/, "");
+  if (!v) return "";
+  if (/^\d{1,2}$/.test(v)) v += ":00";
+  else if (/^\d{3,4}$/.test(v)) v = v.slice(0, -2) + ":" + v.slice(-2);
+  const t = clkSec(v);
+  return t === null ? null : clkFmt(t);
+};
+const gapSec = (a, b) => ((b - a) % 86400 + 86400) % 86400;
+// durações em segundos (no modo HORÁRIO saem das horas de início)
+function rdDurs(items, mode, end) {
+  if (mode !== "hora") return items.map(x => x.dur || 0);
+  return items.map((x, i) => { const a = clkSec(x.at), b = i + 1 < items.length ? clkSec(items[i + 1].at) : clkSec(end); return a === null || b === null ? 0 : gapSec(a, b); });
+}
+// refaz as horas a partir da hora de início e das durações
+function rdRetime(items, start, durs) {
+  let t = clkSec(start); if (t === null) return "";
+  items.forEach((x, i) => { x.at = clkFmt(t); t += durs[i] || 0; });
+  const last = durs[durs.length - 1];
+  return items.length && last ? clkFmt(t) : "";
+}
+// hora planejada de cada bloco como data real (vira a meia-noite se precisar)
+function rdSched(r, ref) {
+  const items = r.items || [];
+  const s0 = items.length ? clkSec(items[0].at) : null;
+  if (s0 === null) return null;
+  const mid = new Date(ref); mid.setHours(0, 0, 0, 0);
+  let base = mid.getTime() + s0 * 1000;
+  // o dia do 1º bloco é o mais perto da referência (programa às 23h, aberto às 00h10…)
+  for (const d of [-86400000, 86400000]) if (Math.abs(base + d - ref) < Math.abs(base - ref)) base += d;
+  const out = [base]; let prev = s0, t = base;
+  for (let i = 1; i < items.length; i++) { const s = clkSec(items[i].at); if (s === null) return null; t += gapSec(prev, s) * 1000; prev = s; out.push(t); }
+  const e = clkSec(r.end);
+  return { at: out, end: e === null ? null : t + gapSec(prev, e) * 1000 };
+}
 // estado calculado do relógio/roteiro (usado no RELÓGIO e no quadro da tela PAINEL)
 function rdCalc() {
   const r = S.rundown || { items: [], current: -1 };
@@ -12,33 +51,60 @@ function rdCalc() {
   const cur = started && r.current < items.length ? items[r.current] : null;
   const prog = started ? ((ended ? new Date(r.ended) : now) - new Date(r.startedAt)) / 1000 : 0;
   const inBlock = cur ? (now - new Date(r.blockAt)) / 1000 : 0;
-  const free = cur && !cur.dur; // bloco sem duração = cronômetro progressivo
-  const left = cur ? (free ? inBlock : cur.dur - inBlock) : 0;
-  const delay = started ? prog - (items.slice(0, Math.max(0, r.current)).reduce((a, x) => a + x.dur, 0) + inBlock) : 0;
+  const hora = r.mode === "hora";
+  const sc = hora ? rdSched(r, started ? new Date(r.startedAt).getTime() : now) : null;
+  let free, left, delay, wait = null;
+  if (sc) {
+    const endAt = cur ? (r.current + 1 < items.length ? sc.at[r.current + 1] : sc.end) : null;
+    free = cur && endAt === null;
+    left = cur ? (free ? inBlock : (endAt - now) / 1000) : 0;
+    // ritmo: estourou o horário do bloco seguinte? senão, quanto o bloco começou fora da hora
+    delay = !cur ? 0 : !free && now > endAt ? (now - endAt) / 1000 : (new Date(r.blockAt) - sc.at[r.current]) / 1000;
+    if (!started || ended) wait = (sc.at[0] - now) / 1000; // contagem até o horário do 1º bloco
+  } else {
+    free = cur && !cur.dur; // bloco sem duração = cronômetro progressivo
+    left = cur ? (free ? inBlock : cur.dur - inBlock) : 0;
+    delay = started ? prog - (items.slice(0, Math.max(0, r.current)).reduce((a, x) => a + x.dur, 0) + inBlock) : 0;
+  }
   const next = started && r.current + 1 < items.length ? items[r.current + 1] : null;
   const pace = started && !ended ? (Math.abs(delay) < 15 ? "NO TEMPO" : (delay > 0 ? "ATRASADO " : "ADIANTADO ") + mmss(Math.abs(delay))) : "—";
   const paceColor = Math.abs(delay) < 15 ? "var(--ok)" : delay > 0 ? "var(--red)" : "var(--warn)";
-  return { r, items, started, ended, cur, prog, inBlock, free, left, delay, next, pace, paceColor };
+  // texto do "próximo": no modo HORÁRIO mostra a hora em que entra
+  const nextTxt = next ? esc(next.title) + ` <span class="num mu">${hora && next.at ? "às " + next.at : next.dur ? mmss(next.dur) : "livre"}</span>` : "—";
+  return { r, items, started, ended, cur, prog, inBlock, free, left, delay, next, pace, paceColor, hora, sc, wait, nextTxt };
+}
+// rótulo/número do quadro grande quando o programa não está rodando
+function rdIdle(c) {
+  if (c.ended) return { t: "PROGRAMA ENCERRADO", n: "--:--", s: "" };
+  if (c.wait !== null && c.items.length) return { t: `COMEÇA ÀS ${c.items[0].at} · ${esc(c.items[0].title)}`, n: mmss(Math.abs(c.wait)), s: c.wait >= 0 ? "falta para começar" : "JÁ PASSOU DA HORA" };
+  return { t: c.items.length ? `AGUARDANDO INÍCIO · ${c.items.length} bloco${c.items.length > 1 ? "s" : ""}` : "SEM ROTEIRO", n: "--:--", s: "" };
 }
 function vClock() {
   const tela = params[0] === "tela";
   const d = new Date();
-  const { r, items, started, ended, cur, prog, free, left, delay, next } = rdCalc();
+  const c = rdCalc();
+  const { r, items, started, ended, cur, prog, free, left, next, hora, sc } = c;
+  const idle = rdIdle(c);
+  const st = free ? "" : cur ? (left < 0 ? "over" : left < 30 ? "soon" : "") : c.wait !== null && !ended && c.wait < 0 ? "over" : c.wait !== null && !ended && c.wait < 60 ? "soon" : "";
   const live = `<div class="clk">
-    <div class="clk-now"><small>HORA</small><b class="num">${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}</b></div>
-    <div class="clk-blk ${free ? "" : cur && left < 0 ? "over" : cur && left < 30 ? "soon" : ""}"><small>${cur ? "BLOCO " + (r.current + 1) + "/" + items.length + " · " + esc(cur.title) : ended ? "PROGRAMA ENCERRADO" : "AGUARDANDO INÍCIO"}</small><b class="num">${cur ? mmss(left) : "--:--"}</b><span>${cur ? (free ? "tempo no bloco (sem duração definida)" : left < 0 ? "ESTOURADO" : "restante no bloco") : ""}</span></div>
-    <div class="clk-side"><div><small>NO AR HÁ</small><b class="num">${started ? mmss(prog) : "--:--"}</b></div><div><small>PRÓXIMO</small><b>${next ? esc(next.title) + ` <span class="num mu">${next.dur ? mmss(next.dur) : "livre"}</span>` : "—"}</b></div>
-      <div><small>RITMO</small><b class="num" style="color:${Math.abs(delay) < 15 ? "var(--ok)" : delay > 0 ? "var(--red)" : "var(--warn)"}">${started && !ended ? (Math.abs(delay) < 15 ? "NO TEMPO" : (delay > 0 ? "ATRASADO " : "ADIANTADO ") + mmss(Math.abs(delay))) : "—"}</b></div></div></div>
+    <div class="clk-now"><small>HORA</small><b class="num">${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}</b>${hora ? `<span class="clk-mode">🕐 POR HORÁRIO</span>` : ""}</div>
+    <div class="clk-blk ${st}"><small>${cur ? "BLOCO " + (r.current + 1) + "/" + items.length + " · " + esc(cur.title) + (hora && cur.at ? " · " + cur.at : "") : idle.t}</small><b class="num">${cur ? mmss(left) : idle.n}</b><span>${cur ? (free ? "tempo no bloco (sem " + (hora ? "hora de fim" : "duração definida") + ")" : left < 0 ? "ESTOURADO" : hora ? "até " + (next ? next.at : r.end) : "restante no bloco") : idle.s}</span></div>
+    <div class="clk-side"><div><small>NO AR HÁ</small><b class="num">${started ? mmss(prog) : "--:--"}</b></div><div><small>PRÓXIMO</small><b>${c.nextTxt}</b></div>
+      <div><small>RITMO</small><b class="num" style="color:${c.paceColor}">${c.pace}</b></div></div></div>
     <div class="row clkbtn">${!started || ended ? `<button class="btn red big" onclick="rd('start')">▶ INICIAR PROGRAMA</button>` : `<button class="btn big" onclick="rd('prev')">◀ BLOCO ANTERIOR</button><button class="btn red big" style="flex:1" onclick="rd('next')">${next ? "PRÓXIMO BLOCO ▶ " + esc(next.title) : "■ ENCERRAR PROGRAMA"}</button>`}
       ${tela ? `<a class="btn ghost" href="#/relogio">SAIR DA TELA CHEIA</a>` : `<a class="btn ghost" href="#/relogio/tela">TELA CHEIA</a>`}</div>
-    <div class="rdlist">${items.map((x, i) => { const st = i < r.current ? "done" : i === r.current && !ended ? "cur" : ""; const lg = (r.log || []).find(l => l.index === i);
-      return `<div class="${st}"><span class="num">${i + 1}</span><b>${esc(x.title)}</b><span class="num mu">${x.dur ? mmss(x.dur) : "livre"}</span><span class="mu xs">${lg ? "início " + tm(lg.at) : ""}</span></div>`; }).join("") || `<div class="mu">Monte o roteiro abaixo.</div>`}</div>`;
+    <div class="rdlist">${items.map((x, i) => { const st = i < r.current ? "done" : i === r.current && !ended ? "cur" : ""; const lg = (r.log || []).filter(l => l.index === i).pop();
+      let late = "";
+      if (lg && sc) { const dl = (new Date(lg.at) - sc.at[i]) / 1000; if (Math.abs(dl) >= 15) late = ` <b style="color:${dl > 0 ? "var(--red)" : "var(--warn)"}">${dl > 0 ? "+" : "−"}${mmss(Math.abs(dl))}</b>`; }
+      return `<div class="${st}"><span class="num">${i + 1}</span><b>${esc(x.title)}</b><span class="num mu">${hora ? (x.at || "--:--") + (x.dur ? " · " + mmss(x.dur) : "") : x.dur ? mmss(x.dur) : "livre"}</span><span class="mu xs">${lg ? "início " + tm(lg.at) + late : ""}</span></div>`; }).join("") || `<div class="mu">Monte o roteiro abaixo.</div>`}</div>`;
   if (tela) { $("#view").innerHTML = live; return; }
   if (staticRendered !== "clk") {
     staticRendered = "clk";
+    rdMode = r.mode === "hora" ? "hora" : ""; rdEnd = r.end || "";
     rdEdit = (items.length ? items : [{ title: "ABERTURA", dur: 120 }, { title: "BLOCO 1", dur: 900 }, { title: "INTERVALO", dur: 300 }]).map(x => Object.assign({}, x));
-    $("#view").innerHTML = `<div id="clklive"></div><div class="card" style="margin-top:14px"><h2>ROTEIRO (RUNDOWN) DESTE JOB <span class="r"><button class="btn" onclick="rdCopy()" title="Copiar blocos e tempos do roteiro de um job anterior">⧉ COPIAR DE OUTRO DIA</button><button class="btn" onclick="rdEdit.push({title:'NOVO BLOCO',dur:300});drawRd()">+ BLOCO</button><button class="btn red" onclick="rdSave()">SALVAR ROTEIRO</button></span></h2>
-      <div class="hint"><b style="color:var(--ok)">Salva sozinho</b> a cada alteração. Duração vazia = cronômetro livre (conta para cima). Cada início de bloco vira um MARCADOR com o timecode dos gravadores (entra na EDL e nos relatórios). Stream Deck: GET <code>http://${esc(location.hostname)}:${location.port || 80}/api/rundown/next</code> (também <code>start</code>, <code>prev</code>).</div>
+    $("#view").innerHTML = `<div id="clklive"></div><div class="card" style="margin-top:14px"><h2>ROTEIRO (RUNDOWN) DESTE JOB <span class="r"><button class="btn" onclick="rdCopy()" title="Copiar blocos e tempos do roteiro de um job anterior">⧉ COPIAR DE OUTRO DIA</button><button class="btn" onclick="rdAdd()">+ BLOCO</button><button class="btn red" onclick="rdSave()">SALVAR ROTEIRO</button></span></h2>
+      <div class="row rdmode" id="rdmode"></div>
+      <div class="hint" id="rdhint"></div>
       <div id="rdedit" style="margin-top:10px"></div></div>`;
     drawRd(true);
     if (!items.length) rdAuto(); // grava o roteiro sugerido para o INICIAR já funcionar
@@ -47,8 +113,65 @@ function vClock() {
 }
 function drawRd(skipSave) {
   if (!skipSave) rdAuto();
-  $("#rdedit").innerHTML = rdEdit.map((x, i) => `<div class="row" style="margin-bottom:6px"><span class="num mu" style="width:24px">${i + 1}</span><input value="${esc(x.title)}" style="flex:1" onchange="rdEdit[${i}].title=this.value;rdAuto()"><input value="${x.dur ? mmss(x.dur) : ""}" placeholder="livre" style="width:90px" title="duração (min:seg ou h:mm:ss) — vazio = cronômetro livre" onchange="rdEdit[${i}].dur=parseDur(this.value);drawRd()"><button class="btn ghost" onclick="if(${i}>0){[rdEdit[${i}-1],rdEdit[${i}]]=[rdEdit[${i}],rdEdit[${i}-1]];drawRd()}">↑</button><button class="btn ghost" onclick="rdEdit.splice(${i},1);drawRd()">✕</button></div>`).join("") + `<div class="mu sm">Total planejado: <b class="num">${mmss(rdEdit.reduce((a, x) => a + x.dur, 0))}</b></div>`;
+  const hora = rdMode === "hora";
+  $("#rdmode").innerHTML = `<span class="mu sm" style="margin-right:4px">CONTAR POR</span><button class="btn ${hora ? "ghost" : "on"}" onclick="rdSetMode('')" title="Cada bloco tem uma duração (ex.: 15:00). O relógio conta a partir do INICIAR.">⏱ DURAÇÃO</button><button class="btn ${hora ? "on" : "ghost"}" onclick="rdSetMode('hora')" title="Cada bloco tem a hora do dia em que entra (ex.: 20:15). Mudar a hora do 1º bloco empurra o programa inteiro. O relógio conta até a hora do próximo bloco.">🕐 HORA DO DIA</button>`;
+  $("#rdhint").innerHTML = (hora
+    ? `<b>HORA DO DIA:</b> digite a hora em que cada bloco entra (20:15, 2015 ou 20h15). O relógio conta até a hora do próximo bloco, mostra quanto falta para o programa começar e se você está atrasado em relação à grade. Fim vazio = último bloco conta para cima.`
+    : `<b>DURAÇÃO:</b> duração vazia = cronômetro livre (conta para cima).`) +
+    ` <b style="color:var(--ok)">Salva sozinho</b> a cada alteração. Cada início de bloco vira um MARCADOR com o timecode dos gravadores (entra na EDL e nos relatórios). Stream Deck: GET <code>http://${esc(location.hostname)}:${location.port || 80}/api/rundown/next</code> (também <code>start</code>, <code>prev</code>).`;
+  const durs = rdDurs(rdEdit, rdMode, rdEnd);
+  $("#rdedit").innerHTML = rdEdit.map((x, i) => `<div class="row" style="margin-bottom:6px"><span class="num mu" style="width:24px">${i + 1}</span>${hora ? `<input class="num" value="${esc(x.at || "")}" placeholder="HH:MM" style="width:90px" title="hora em que o bloco entra" onchange="rdSetAt(${i},this)">` : ""}<input value="${esc(x.title)}" style="flex:1" onchange="rdEdit[${i}].title=this.value;rdAuto()">${hora ? `<span class="num mu sm" style="width:70px;text-align:right" title="duração (até o próximo bloco)">${durs[i] ? mmss(durs[i]) : i === rdEdit.length - 1 ? "livre" : "—"}</span>` : `<input value="${x.dur ? mmss(x.dur) : ""}" placeholder="livre" style="width:90px" title="duração (min:seg ou h:mm:ss) — vazio = cronômetro livre" onchange="rdEdit[${i}].dur=parseDur(this.value);drawRd()">`}<button class="btn ghost" onclick="rdMove(${i})">↑</button><button class="btn ghost" onclick="rdEdit.splice(${i},1);drawRd()">✕</button></div>`).join("") +
+    (hora ? `<div class="row" style="margin-bottom:6px"><span class="num mu" style="width:24px">■</span><input class="num" value="${esc(rdEnd)}" placeholder="HH:MM" style="width:90px" title="hora do fim do programa (opcional)" onchange="rdSetEnd(this)"><span class="mu sm">FIM DO PROGRAMA <i>(opcional)</i></span></div>` : "") +
+    `<div class="mu sm">Total planejado: <b class="num">${mmss(durs.reduce((a, x) => a + x, 0))}</b>${hora && rdEdit.length && rdEdit[0].at ? ` · das <b class="num">${esc(rdEdit[0].at)}</b>${rdEnd ? ` às <b class="num">${esc(rdEnd)}</b>` : ""}` : ""}</div>`;
 }
+const nextFive = () => { const d = new Date(Date.now() + 5 * 60000); return clkFmt(Math.ceil((d.getHours() * 3600 + d.getMinutes() * 60) / 300) * 300); };
+window.rdSetMode = m => {
+  if (m === rdMode) return;
+  if (m === "hora") { // duração → horário: começa no horário que já tinha ou nos próximos 5 minutos
+    const durs = rdEdit.map(x => x.dur || 0);
+    const start = rdEdit.length && parseAt(rdEdit[0].at) || nextFive();
+    rdEnd = rdRetime(rdEdit, start, durs);
+  } else { // horário → duração: guarda as durações calculadas
+    const durs = rdDurs(rdEdit, rdMode, rdEnd);
+    rdEdit.forEach((x, i) => { x.dur = durs[i]; });
+  }
+  rdMode = m; drawRd();
+};
+window.rdSetAt = (i, el) => {
+  const v = parseAt(el.value);
+  if (v === null) { toast("Hora inválida. Use HH:MM (ex.: 20:15).", "warn"); el.value = rdEdit[i].at || ""; return; }
+  if (i === 0 && rdEdit[0].at && v) { // mudou a hora do 1º bloco: o programa inteiro anda junto
+    const durs = rdDurs(rdEdit, rdMode, rdEnd), end = rdRetime(rdEdit, v, durs);
+    if (rdEnd) rdEnd = end || rdEnd;
+  } else rdEdit[i].at = v;
+  drawRd();
+};
+window.rdSetEnd = el => {
+  const v = parseAt(el.value);
+  if (v === null) { toast("Hora inválida. Use HH:MM (ex.: 22:30).", "warn"); el.value = rdEnd; return; }
+  rdEnd = v; drawRd();
+};
+window.rdAdd = () => {
+  if (rdMode === "hora") { // novo bloco entra onde o programa terminava (ou 5 min depois do último)
+    const last = rdEdit[rdEdit.length - 1], ls = last ? clkSec(last.at) : null;
+    const at = rdEnd || (ls !== null ? clkFmt(ls + 300) : nextFive());
+    const es = clkSec(at);
+    rdEdit.push({ title: "NOVO BLOCO", dur: 0, at });
+    if (rdEnd) rdEnd = clkFmt(es + 300);
+  } else rdEdit.push({ title: "NOVO BLOCO", dur: 300 });
+  drawRd();
+};
+// mover para cima: no modo HORÁRIO os blocos levam a duração junto e as horas se refazem
+window.rdMove = i => {
+  if (i <= 0) return;
+  if (rdMode === "hora") {
+    const durs = rdDurs(rdEdit, rdMode, rdEnd), start = rdEdit[0].at;
+    [rdEdit[i - 1], rdEdit[i]] = [rdEdit[i], rdEdit[i - 1]]; [durs[i - 1], durs[i]] = [durs[i], durs[i - 1]];
+    const end = rdRetime(rdEdit, start, durs);
+    if (rdEnd) rdEnd = end || rdEnd;
+  } else [rdEdit[i - 1], rdEdit[i]] = [rdEdit[i], rdEdit[i - 1]];
+  drawRd();
+};
 window.drawRd = drawRd;
 
 // ---- quadro do relógio na tela PAINEL (liga/desliga em cada aparelho) ----
@@ -56,15 +179,18 @@ const painelClockOn = () => { try { return localStorage.getItem("rd_painelClock"
 window.painelClockSet = on => { try { localStorage.setItem("rd_painelClock", on ? "1" : "0"); } catch (e) { } render(); };
 function miniClockBody() {
   const d = new Date();
-  const { items, started, ended, cur, prog, inBlock, free, left, next, pace, paceColor, r } = rdCalc();
-  const st = free ? "" : cur && left < 0 ? "over" : cur && left < 30 ? "soon" : "";
-  const pct = cur && cur.dur ? Math.min(100, Math.max(0, inBlock / cur.dur * 100)) : 0;
-  const title = cur ? `BLOCO ${r.current + 1}/${items.length} · ${esc(cur.title)}` : ended ? "PROGRAMA ENCERRADO" : items.length ? `AGUARDANDO INÍCIO · ${items.length} bloco${items.length > 1 ? "s" : ""}` : "SEM ROTEIRO";
+  const c = rdCalc();
+  const { items, started, ended, cur, prog, free, left, next, pace, paceColor, r, hora } = c;
+  const idle = rdIdle(c);
+  const st = free ? "" : cur ? (left < 0 ? "over" : left < 30 ? "soon" : "") : c.wait !== null && !ended && c.wait < 0 ? "over" : c.wait !== null && !ended && c.wait < 60 ? "soon" : "";
+  const total = cur && !free ? (hora ? (c.sc && (r.current + 1 < items.length ? c.sc.at[r.current + 1] : c.sc.end) - c.sc.at[r.current]) / 1000 : cur.dur) : 0;
+  const pct = total > 0 ? Math.min(100, Math.max(0, (1 - left / total) * 100)) : 0;
+  const title = cur ? `BLOCO ${r.current + 1}/${items.length} · ${esc(cur.title)}${hora && cur.at ? " · " + cur.at : ""}` : idle.t;
   return `<div class="mclk">
     <div class="mclk-now"><small>HORA</small><b class="num">${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}</b></div>
-    <div class="mclk-blk ${st}"><small>${title}</small><b class="num">${cur ? mmss(left) : "--:--"}</b><span>${cur ? (free ? "tempo no bloco" : left < 0 ? "ESTOURADO" : "restante") : ""}</span>${cur && cur.dur ? `<i class="mclk-bar"><i style="width:${pct}%"></i></i>` : ""}</div>
+    <div class="mclk-blk ${st}"><small>${title}</small><b class="num">${cur ? mmss(left) : idle.n}</b><span>${cur ? (free ? "tempo no bloco" : left < 0 ? "ESTOURADO" : hora ? "até " + (next ? next.at : r.end) : "restante") : idle.s}</span>${total > 0 ? `<i class="mclk-bar"><i style="width:${pct}%"></i></i>` : ""}</div>
   </div>
-  <div class="mclk-info"><span><small>NO AR HÁ</small><b class="num">${started ? mmss(prog) : "--:--"}</b></span><span><small>RITMO</small><b class="num" style="color:${started && !ended ? paceColor : "inherit"}">${pace}</b></span><span class="mclk-next"><small>PRÓXIMO</small><b>${next ? esc(next.title) + ` <span class="num mu">${next.dur ? mmss(next.dur) : "livre"}</span>` : "—"}</b></span></div>
+  <div class="mclk-info"><span><small>NO AR HÁ</small><b class="num">${started ? mmss(prog) : "--:--"}</b></span><span><small>RITMO</small><b class="num" style="color:${started && !ended ? paceColor : "inherit"}">${pace}</b></span><span class="mclk-next"><small>PRÓXIMO</small><b>${c.nextTxt}</b></span></div>
   <div class="row" style="margin-top:8px">${!started || ended ? (items.length ? `<button class="btn red" onclick="api('POST','/api/rundown/start').catch(e=>toast(esc(e.message),'warn'))">▶ INICIAR PROGRAMA</button>` : `<a class="btn" href="#/relogio">MONTAR ROTEIRO</a>`) : `<button class="btn" onclick="rd('prev')" title="Bloco anterior">◀</button><button class="btn red" style="flex:1" onclick="rd('next')">${next ? "PRÓXIMO ▶ " + esc(next.title) : "■ ENCERRAR PROGRAMA"}</button>`}</div>`;
 }
 function miniClock() {
@@ -86,14 +212,14 @@ window.rdCopy = async () => {
     q = (q || "").toLowerCase();
     $("#rcl", b).innerHTML = L.map((r, i) => ({ r, i })).filter(({ r }) => !q || [r.jobName, r.client, r.venue].join(" ").toLowerCase().includes(q)).map(({ r, i }) => `
       <div class="rcitem"><div class="rch"><b>${esc(r.jobName)}</b><span class="mu sm">${esc(dt(r.opened))}${r.client ? " · " + esc(r.client) : ""}${r.venue ? " · " + esc(r.venue) : ""}</span></div>
-        <div class="mu sm">${r.items.length} bloco${r.items.length > 1 ? "s" : ""}${r.total ? " · " + hms(r.total) + " planejados" : ""}</div>
-        <div class="rcprev">${r.items.slice(0, 8).map(x => `<span>${esc(x.title)}${x.dur ? ` <i>${hms(x.dur)}</i>` : ""}</span>`).join("")}${r.items.length > 8 ? `<span class="mu">+${r.items.length - 8}</span>` : ""}</div>
+        <div class="mu sm">${r.items.length} bloco${r.items.length > 1 ? "s" : ""}${r.total ? " · " + hms(r.total) + " planejados" : ""}${r.mode === "hora" ? ` · 🕐 por horário, das ${esc(r.items[0].at || "")}${r.end ? " às " + esc(r.end) : ""}` : ""}</div>
+        <div class="rcprev">${r.items.slice(0, 8).map(x => `<span>${r.mode === "hora" && x.at ? `<i>${esc(x.at)}</i> ` : ""}${esc(x.title)}${x.dur ? ` <i>${hms(x.dur)}</i>` : ""}</span>`).join("")}${r.items.length > 8 ? `<span class="mu">+${r.items.length - 8}</span>` : ""}</div>
         <div class="row" style="justify-content:flex-end;margin-top:8px"><button class="btn" onclick="rdCopyApply(${i},'add')">+ ADICIONAR NO FIM</button><button class="btn red" onclick="rdCopyApply(${i},'replace')">⧉ USAR ESTE ROTEIRO</button></div></div>`).join("") || `<div class="empty">Nada encontrado.</div>`;
   };
   $("#rcq", b).oninput = e => draw(e.target.value);
   draw("");
   window.rdCopyApply = async (i, mode) => {
-    const src = L[i].items.map(x => ({ title: x.title, dur: x.dur }));
+    const P = L[i], src = P.items.map(x => ({ title: x.title, dur: x.dur, at: x.at || "" }));
     const r = S.rundown || {}, running = r.current >= 0 && !valid(r.ended);
     const has = (rdEdit || []).filter(x => x.title.trim()).length;
     if (mode === "replace" && (has || running)) {
@@ -101,14 +227,22 @@ window.rdCopy = async () => {
       const ok = await confirmBox("TROCAR O ROTEIRO", `Trocar o roteiro atual (${has} bloco${has === 1 ? "" : "s"}) pelo de <b>${esc(L[i].jobName)}</b> (${src.length} blocos)?${running ? `<br><br><b style="color:var(--warn)">O programa está rodando.</b> O relógio continua; só a lista de blocos muda.` : ""}`, "TROCAR");
       if (!ok) return;
     } else closeModal();
-    rdEdit = mode === "add" ? [...(rdEdit || []), ...src] : src;
+    if (mode === "add") {
+      // os blocos copiados entram no fim, no modo que este roteiro já usa
+      if (rdMode === "hora") {
+        const durs = [...rdDurs(rdEdit, rdMode, rdEnd), ...src.map(x => x.dur || 0)], start = rdEdit.length && rdEdit[0].at ? rdEdit[0].at : (src[0].at || nextFive());
+        if (rdEdit.length && !durs[rdEdit.length - 1]) durs[rdEdit.length - 1] = 300; // último bloco sem fim: 5 min até o primeiro copiado
+        rdEdit = [...rdEdit, ...src];
+        rdEnd = rdRetime(rdEdit, start, durs);
+      } else rdEdit = [...rdEdit, ...src];
+    } else { rdEdit = src; rdMode = P.mode === "hora" ? "hora" : ""; rdEnd = P.end || ""; }
     drawRd();
     await rdSave(true);
     toast(`Roteiro de ${esc(L[i].jobName)} ${mode === "add" ? "adicionado no fim" : "copiado"}: ${src.length} blocos.`, "ok");
   };
 };
 window.parseDur = v => { const p = String(v).split(":").map(Number); return p.reduce((a, x) => a * 60 + (x || 0), 0); };
-window.rdSave = async (quiet) => { try { await api("PUT", "/api/rundown", { items: (rdEdit || []).filter(x => x.title.trim()) }); if (!quiet) toast("Roteiro salvo.", "ok"); } catch (e) { toast(esc(e.message), "crit"); } };
+window.rdSave = async (quiet) => { try { await api("PUT", "/api/rundown", { mode: rdMode, end: rdEnd, items: (rdEdit || []).filter(x => x.title.trim()) }); if (!quiet) toast("Roteiro salvo.", "ok"); } catch (e) { toast(esc(e.message), "crit"); } };
 let rdT = 0;
 function rdAuto() { clearTimeout(rdT); rdT = setTimeout(() => rdSave(true), 400); }
 window.rd = async a => {
