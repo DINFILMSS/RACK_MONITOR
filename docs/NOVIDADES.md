@@ -1,4 +1,18 @@
-## Novidades da V2.15
+## Novidades da V2.17
+
+- **Link do diretor**: em CONFIGURAÇÃO → ACESSO PELA REDE, **⏱ CRIAR LINK DO DIRETOR** gera um endereço (ex.: `http://192.168.0.10:8787/d/…`) que abre **só o RELÓGIO e o ROTEIRO**. O diretor muda blocos, horários e aperta PRÓXIMO, e não vê mais nada: o monitor só manda o roteiro para esse aparelho e recusa qualquer outro pedido. Botões para copiar e mandar pelo WhatsApp. **NOVO LINK** derruba o anterior e **DESLIGAR LINK** tira o acesso na hora.
+- **Senha do painel** (opcional): com ela, os outros aparelhos da rede (tablets, celulares, telão) pedem a senha uma vez e ficam lembrados. O computador do rack nunca pede. **Ela é necessária para o bloqueio do diretor valer**: sem ela, qualquer um na rede ainda abre o painel normal. Trocar a senha desconecta os aparelhos que já tinham entrado.
+- Os atalhos do Companion/Stream Deck (próximo bloco, marcador, checklist, vigilância) continuam funcionando sem senha. Só a leitura de `/api/companion` pelo Generic HTTP passa a exigir a senha.
+
+## Da V2.16
+
+- **Roteiro que se ajusta sozinho**: arraste os blocos pelo ⠿ (mouse ou dedo) ou use ↑ ↓ para mudar a ordem; ＋ insere um bloco logo abaixo; ✕ apaga. No modo HORA DO DIA os horários seguintes andam juntos, e a duração de cada bloco também pode ser editada (os de depois se ajustam).
+- Mudar a hora de um bloco empurra os blocos de depois. Mudar a hora do 1º bloco leva o programa inteiro.
+- **📌 Hora fixa**: marque blocos que não podem sair do horário (intervalo comercial, link ao vivo). O bloco antes dele estica ou encolhe. Se não couber, o 📌 é empurrado com aviso e volta sozinho para a hora fixa quando couber de novo.
+- **Dá para mexer com o programa no ar**: o bloco que está no ar continua o mesmo (marcado como NO AR no editor) e o histórico de inícios acompanha a nova ordem.
+- Corrigido: a HORA grande do relógio ficava cortada em telas médias.
+
+## Da V2.15
 
 - **Destacar o relógio em outra janela**: o botão **⧉ DESTACAR** (no RELÓGIO e no quadro do PAINEL) abre só o relógio numa janela separada, chamada "RELÓGIO · RACK MONITOR". Dá para compartilhar só essa janela (Zoom, Meet, Teams, OBS, telão) e continuar usando as outras telas do painel no notebook.
 - A janela destacada não mostra menu, faixas de alerta, avisos nem toca som. Os botões (◀, PRÓXIMO, ESCONDER LISTA, TELA CHEIA) ficam bem apagados e acendem quando o mouse passa por cima. O tamanho do relógio acompanha o tamanho da janela.

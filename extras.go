@@ -23,6 +23,7 @@ type RItem struct {
 	Title string `json:"title"`
 	Dur   int    `json:"dur"`          // segundos planejados
 	At    string `json:"at,omitempty"` // modo HORÁRIO: hora de início do bloco ("HH:MM" ou "HH:MM:SS")
+	Fix   string `json:"fix,omitempty"` // modo HORÁRIO: hora fixa desejada (📌; "" = anda junto com os outros)
 }
 
 type Rundown struct {
@@ -85,7 +86,7 @@ func fmtClock(s int) string {
 // (a duração continua valendo para totais, relatórios e para copiar o roteiro).
 func normRundown(mode, end string, items []RItem) (string, string, []RItem, error) {
 	if mode != "hora" {
-		for i := range items { items[i].At = "" }
+		for i := range items { items[i].At, items[i].Fix = "", "" }
 		return "", "", items, nil
 	}
 	secs := make([]int, len(items))
@@ -97,6 +98,11 @@ func normRundown(mode, end string, items []RItem) (string, string, []RItem, erro
 		}
 		secs[i] = t
 		items[i].At = fmtClock(t)
+		if it.Fix != "" {
+			f, ok := parseClock(it.Fix)
+			if !ok { return "", "", nil, fmt.Errorf("bloco %d (%s): hora fixa inválida", i+1, it.Title) }
+			items[i].Fix = fmtClock(f)
+		}
 	}
 	endS, hasEnd := -1, false
 	if strings.TrimSpace(end) != "" {
@@ -117,9 +123,27 @@ func normRundown(mode, end string, items []RItem) (string, string, []RItem, erro
 }
 
 // SetRundown grava os blocos (e o modo) do roteiro.
-func (h *Hub) SetRundown(mode, end string, items []RItem) error {
+// remap[i] = posição antiga do bloco que agora está em i (-1 = bloco novo): quando os
+// blocos mudam de ordem com o programa rodando, o bloco NO AR e o histórico acompanham.
+func (h *Hub) SetRundown(mode, end string, items []RItem, remap []int) error {
 	mode, end, items, err := normRundown(mode, end, items)
 	if err != nil { return err }
+	h.mu.Lock()
+	r := h.rundown
+	if r == nil { r = &Rundown{Current: -1}; h.rundown = r }
+	if len(remap) == len(items) {
+		pos := map[int]int{}
+		for i, o := range remap { if o >= 0 { pos[o] = i } }
+		if len(pos) > 0 {
+			if r.Current >= 0 && r.Current < len(r.Items) {
+				if n, ok := pos[r.Current]; ok { r.Current = n }
+			}
+			for i := range r.Log {
+				if n, ok := pos[r.Log[i].Index]; ok { r.Log[i].Index = n } else if r.Log[i].Index < len(r.Items) { r.Log[i].Index = -1 }
+			}
+		}
+	}
+	h.mu.Unlock()
 	if err := h.RundownAction("set", "", items); err != nil { return err }
 	h.mu.Lock(); h.rundown.Mode, h.rundown.End = mode, end; h.mu.Unlock()
 	h.saveRundown()

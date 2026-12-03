@@ -326,7 +326,7 @@ body.wallmode main{max-width:none}
 .clk{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) minmax(0,1fr);gap:14px}
 .clk>div{background:linear-gradient(180deg,var(--p1),#0d0e11);border:1px solid var(--edge);border-radius:14px;padding:18px;display:flex;flex-direction:column;justify-content:center}
 .clk small{font-size:12px;letter-spacing:.18em;color:var(--mu);font-weight:800}
-.clk-now b{font-size:min(7vw,84px);font-weight:700;line-height:1}
+.clk-now b{font-size:min(5.2vw,84px);font-weight:700;line-height:1}
 .clk-blk{text-align:center;align-items:center}
 .clk-blk b{font-size:min(13vw,170px);font-weight:700;line-height:1;margin:6px 0}
 .clk-blk span{color:var(--mu);letter-spacing:.14em;font-size:12px;font-weight:800}
@@ -448,3 +448,28 @@ body.solomode .rdlist{margin-top:1.4vmin}
 .clk-blk b.long{font-size:min(9vw,120px)}
 body.wallmode .clk-blk b.long{font-size:min(10vw,170px)}
 body.solomode .clk-blk b.long{font-size:min(9.5vw,24vh)}
+/* editor do roteiro: arrastar, 📌 hora fixa, bloco no ar */
+#rdedit .rdrow{margin-bottom:6px;flex-wrap:nowrap;background:var(--p1);border:1px solid transparent;border-radius:8px;padding:3px 4px;transition:transform .12s}
+#rdedit .rdrow.dragging{transition:none;position:relative;z-index:5;border-color:var(--brand);box-shadow:0 8px 24px rgba(0,0,0,.6);background:var(--p2)}
+#rdedit .rdrow.onair{border-color:var(--red)}
+.rdgrip{cursor:grab;touch-action:none;user-select:none;color:var(--mu);font-size:20px;line-height:1;padding:6px 4px}
+.rdgrip:active{cursor:grabbing;color:var(--brand)}
+#rdedit .btn.pin{filter:grayscale(1);opacity:.45;padding-left:8px;padding-right:8px}
+#rdedit .btn.pin.on{filter:none;opacity:1;border-color:var(--warn);background:rgba(255,200,0,.12)}
+#rdedit .btn[disabled]{opacity:.25;pointer-events:none}
+#rdedit .tag.onair{display:none;background:var(--red);color:#fff;font-size:10px;font-weight:800;letter-spacing:.1em;padding:3px 6px;border-radius:4px}
+.rdwarn{margin:6px 0;padding:8px 10px;border:1px solid var(--warn);border-radius:8px;color:var(--warn);font-size:13px}
+@media(max-width:820px){#rdedit .rdrow{flex-wrap:wrap}}
+#rdedit .btn.pin.on.off{border-color:var(--red);background:rgba(234,42,58,.15)}
+#rdedit .rdrow.onair .tag.onair{display:inline-block}
+/* acesso: tela de senha do painel e modo diretor */
+body.loginmode #top,body.loginmode #nav,body.loginmode #banner,body.loginmode #conn{display:none!important}
+.login{max-width:380px;margin:12vh auto 0;text-align:center;padding:26px}
+.login img{width:150px;margin-bottom:6px}
+.login h2{justify-content:center}
+.login .hint{text-align:left;margin:10px 0 14px}
+.login #lgerr{margin-top:10px}
+body.dirmode #nav,body.dirmode #statusPill,body.dirmode #recWatch,body.dirmode #ctrlBtn,body.dirmode #soundBtn,body.dirmode #updBtn,body.dirmode #banner{display:none!important}
+.dirlink{font-size:13px;min-width:0;width:100%}
+#dirbox .row{flex-wrap:wrap}
+.cfg>.card{min-width:0}

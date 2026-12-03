@@ -34,7 +34,7 @@ const (
 	regKey  = `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\RackMonitorByDon`
 )
 
-var version = "2.15" // na compilação do GitHub vem da tag (-X main.version=…)
+var version = "2.17" // na compilação do GitHub vem da tag (-X main.version=…)
 
 var pMsg = syscall.NewLazyDLL("user32.dll").NewProc("MessageBoxW")
 

@@ -69,9 +69,29 @@ async function api(method, url, body, retried) {
     const pin = await askSecret("SENHA DE ADMINISTRADOR", (ap ? `<div class="slotnote crit" style="margin:0 0 10px">${esc(j.error || "Senha incorreta.")}</div>` : "") + "Para alterar a configuração por este aparelho, digite a senha de administrador definida no computador do rack.");
     if (pin) { adminPin.set(pin); return api(method, url, body, (retried || 0) + 1); }
   }
+  if (r.status === 401 && j.needLogin) { showLogin(); throw new Error(j.error || "Digite a senha do painel."); }
   if (!r.ok) throw new Error(j.error || ("HTTP " + r.status));
   return j;
 }
+const isDirector = () => WHO.role === "diretor";
+// tela de senha do painel (outros aparelhos da rede, quando o rack tem SENHA DO PAINEL)
+function showLogin() {
+  if (document.body.classList.contains("loginmode")) return;
+  document.body.classList.add("loginmode");
+  $("#view").innerHTML = `<div class="login card"><img src="logo.png" alt="DON Broadcast Engineer"><h2>RACK MONITOR</h2>
+    <div class="hint">Este painel está protegido. Digite a <b>senha do painel</b> definida no computador do rack. Este aparelho fica lembrado.<br><span class="mu sm">É o diretor? Abra o link do diretor que o operador mandou (se ele foi trocado, peça o novo).</span></div>
+    <form onsubmit="doLogin(event)"><input id="lgpin" type="password" autocomplete="current-password" placeholder="senha do painel" style="width:100%"><button class="btn red big" style="width:100%;margin-top:10px">ENTRAR</button></form>
+    <div id="lgerr" class="slotnote crit" hidden></div></div>`;
+  setTimeout(() => $("#lgpin")?.focus(), 50);
+}
+window.doLogin = async ev => {
+  ev.preventDefault();
+  const r = await fetch("/api/login", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ pin: $("#lgpin").value }) });
+  const j = await r.json().catch(() => ({}));
+  if (r.ok) { location.reload(); return; }
+  const e = $("#lgerr"); e.hidden = false; e.textContent = j.error || "Não foi possível entrar.";
+  $("#lgpin").select();
+};
 function askSecret(title, msg) {
   return new Promise(res => {
     const b = modal(title, `<div style="font-size:15px;line-height:1.5">${msg}</div><input id="sqIn" type="password" autocomplete="off" style="width:100%;margin-top:12px"><div class="row" style="margin-top:14px;justify-content:flex-end"><button class="btn" id="sqNo">CANCELAR</button><button class="btn red big" id="sqOk">OK</button></div>`);
@@ -179,7 +199,7 @@ function renderHeader() {
   const pill = $("#statusPill");
   pill.className = "pill " + (crit.length ? "crit" : warn.length ? "warn" : "");
   pill.textContent = crit.length ? `${crit.length} CRÍTICO${crit.length > 1 ? "S" : ""}` : warn.length ? `${warn.length} ATENÇÃO` : "TUDO OK";
-  $("#jobchip").innerHTML = S.job ? `<small>JOB ATUAL · ${dt(S.job.opened).slice(0, 16)}</small>${esc(S.job.name)}` : `<small>SEM JOB</small>—`;
+  $("#jobchip").innerHTML = isDirector() ? `<small>ACESSO DO DIRETOR</small>Relógio e roteiro` : S.job ? `<small>JOB ATUAL · ${dt(S.job.opened).slice(0, 16)}</small>${esc(S.job.name)}` : `<small>SEM JOB</small>—`;
   const ub = $("#updBtn"), U = S.update;
   if (ub) { ub.hidden = !U; if (U) ub.textContent = U.installing ? "⬆ " + (U.stage || "ATUALIZANDO…").toUpperCase() : `⬆ NOVA VERSÃO V${U.latest}`; }
   const rw = $("#recWatch");
@@ -235,6 +255,7 @@ $("#ctrlBtn").onclick = async () => {
 function route() {
   const h = (location.hash || "#/painel").slice(2).split("/");
   view = h[0] || "painel"; params = h.slice(1).map(decodeURIComponent);
+  if (isDirector() && view !== "relogio") { location.replace("#/relogio"); return; } // o diretor só vê o relógio
   if (!$("#modal").hidden) closeModal();
   document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", a.dataset.v === view || (["report", "resumo", "io"].includes(view) && a.dataset.v === "jobs")));
   document.body.classList.toggle("tallymode", view === "tally" && params.length >= 2);
