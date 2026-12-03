@@ -127,7 +127,7 @@ function vClock() {
     rdMode = r.mode === "hora" ? "hora" : ""; rdEnd = r.end || "";
     rdEdit = items.length ? items.map((x, i) => Object.assign({}, x, { _o: i })) : [{ title: "ABERTURA", dur: 120 }, { title: "BLOCO 1", dur: 900 }, { title: "INTERVALO", dur: 300 }].map(x => Object.assign(x, { _o: -1 }));
     rdWarn = [];
-    $("#view").innerHTML = `<div id="clklive"></div><div class="card" style="margin-top:14px"><h2>ROTEIRO (RUNDOWN) DESTE JOB <span class="r">${isDirector() ? "" : `<button class="btn" onclick="rdCopy()" title="Copiar blocos e tempos do roteiro de um job anterior">⧉ COPIAR DE OUTRO DIA</button>`}<button class="btn" onclick="rdAdd()">+ BLOCO</button><button class="btn red" onclick="rdSave()">SALVAR ROTEIRO</button></span></h2>
+    $("#view").innerHTML = `<div id="clklive"></div><div class="card" style="margin-top:14px"><h2>ROTEIRO (RUNDOWN) DESTE JOB <span class="r">${isDirector() ? "" : `<button class="btn" onclick="rdCopy()" title="Copiar blocos e tempos do roteiro de um job anterior">⧉ COPIAR DE OUTRO DIA</button>`}<button class="btn" onclick="rdImport()" title="Montar o roteiro a partir de uma foto do roteiro impresso ou de um texto colado">📷 FOTO / TEXTO</button><button class="btn" onclick="rdAdd()">+ BLOCO</button><button class="btn red" onclick="rdSave()">SALVAR ROTEIRO</button></span></h2>
       <div class="row rdmode" id="rdmode"></div>
       <div class="hint" id="rdhint"></div>
       <div id="rdedit" style="margin-top:10px"></div></div>`;
@@ -288,28 +288,116 @@ window.rdCopy = async () => {
   };
   $("#rcq", b).oninput = e => draw(e.target.value);
   draw("");
-  window.rdCopyApply = async (i, mode) => {
-    const P = L[i], src = P.items.map(x => ({ title: x.title, dur: x.dur, at: x.at || "", fix: x.fix || "", _o: -1 }));
-    const r = S.rundown || {}, running = r.current >= 0 && !valid(r.ended);
-    const has = (rdEdit || []).filter(x => x.title.trim()).length;
-    if (mode === "replace" && (has || running)) {
-      closeModal();
-      const ok = await confirmBox("TROCAR O ROTEIRO", `Trocar o roteiro atual (${has} bloco${has === 1 ? "" : "s"}) pelo de <b>${esc(L[i].jobName)}</b> (${src.length} blocos)?${running ? `<br><br><b style="color:var(--warn)">O programa está rodando.</b> O relógio continua; só a lista de blocos muda.` : ""}`, "TROCAR");
-      if (!ok) return;
-    } else closeModal();
-    if (mode === "add") {
-      // os blocos copiados entram no fim, no modo que este roteiro já usa
-      if (rdMode === "hora") {
-        const durs = [...rdDurs(rdEdit, rdMode, rdEnd), ...src.map(x => x.dur || 0)], start = rdEdit.length && rdEdit[0].at ? rdEdit[0].at : (src[0].at || nextFive());
-        if (rdEdit.length && !durs[rdEdit.length - 1]) durs[rdEdit.length - 1] = 300; // último bloco sem fim: 5 min até o primeiro copiado
-        rdEdit = [...rdEdit, ...src];
-        rdEnd = rdRetime(rdEdit, start, durs);
-      } else rdEdit = [...rdEdit, ...src];
-    } else { rdEdit = src; rdMode = P.mode === "hora" ? "hora" : ""; rdEnd = P.end || ""; }
-    drawRd();
-    await rdSave(true);
-    toast(`Roteiro de ${esc(L[i].jobName)} ${mode === "add" ? "adicionado no fim" : "copiado"}: ${src.length} blocos.`, "ok");
-  };
+  window.rdCopyApply = (i, how) => { const P = L[i]; rdApply(P.items, P.mode, P.end, how, `de ${esc(P.jobName)}`); };
+};
+// usa uma lista de blocos (de outro dia, de uma foto ou de um texto): troca o roteiro ou adiciona no fim
+async function rdApply(items, mode, end, how, label) {
+  const src = items.map(x => ({ title: x.title, dur: x.dur || 0, at: x.at || "", fix: x.fix || "", _o: -1 }));
+  const r = S.rundown || {}, running = r.current >= 0 && !valid(r.ended);
+  const has = (rdEdit || []).filter(x => x.title.trim()).length;
+  closeModal();
+  if (how === "replace" && (has || running)) {
+    const ok = await confirmBox("TROCAR O ROTEIRO", `Trocar o roteiro atual (${has} bloco${has === 1 ? "" : "s"}) pelo ${label} (${src.length} blocos)?${running ? `<br><br><b style="color:var(--warn)">O programa está rodando.</b> O relógio continua; só a lista de blocos muda.` : ""}`, "TROCAR");
+    if (!ok) return;
+  }
+  if (how === "add") {
+    // os blocos novos entram no fim, no modo que este roteiro já usa
+    if (rdMode === "hora") {
+      const durs = [...rdDurs(rdEdit, rdMode, rdEnd), ...src.map(x => x.dur || 0)], start = rdEdit.length && rdEdit[0].at ? rdEdit[0].at : (src[0].at || nextFive());
+      if (rdEdit.length && !durs[rdEdit.length - 1]) durs[rdEdit.length - 1] = 300; // último bloco sem fim: 5 min até o primeiro novo
+      rdEdit = [...rdEdit, ...src];
+      rdEnd = rdRetime(rdEdit, start, durs);
+    } else rdEdit = [...rdEdit, ...src];
+  } else { rdEdit = src; rdMode = mode === "hora" ? "hora" : ""; rdEnd = mode === "hora" ? end || "" : ""; }
+  drawRd();
+  await rdSave(true);
+  toast(`Roteiro ${label} ${how === "add" ? "adicionado no fim" : "aplicado"}: ${src.length} blocos.`, "ok");
+}
+
+// ---- montar o roteiro por FOTO (IA) ou por TEXTO colado ----
+const hhmm = v => { const t = parseAt(v); return t || ""; };
+const durOf = v => { v = String(v || "").trim(); if (!v) return 0; const m = /^(\d+)\s*(?:min|minutos?|m|')$/i.exec(v); if (m) return +m[1] * 60; return /^\d{1,2}(:\d{2}){1,2}$/.test(v) ? parseDur(v) : 0; };
+// junta horas e durações: no modo HORÁRIO, bloco sem hora entra logo depois do anterior
+function rdNormalize(blocks, mode, end) {
+  let items = blocks.map(b => ({ title: String(b.title || "").trim(), at: hhmm(b.at), dur: durOf(b.dur) })).filter(x => x.title);
+  const withAt = items.filter(x => x.at).length;
+  if (mode === "hora" && withAt === 0) mode = "";
+  if (mode === "hora") {
+    for (let i = 0; i < items.length; i++) if (!items[i].at) { const p = items[i - 1]; items[i].at = p && clkSec(p.at) !== null ? clkFmt(clkSec(p.at) + (p.dur || 300)) : ""; }
+    items = items.filter(x => x.at);
+    const last = items[items.length - 1];
+    if (!end && last && last.dur) end = clkFmt(clkSec(last.at) + last.dur);
+  }
+  return { items, mode: mode === "hora" ? "hora" : "", end: mode === "hora" ? hhmm(end) : "" };
+}
+// lê texto colado: "20:00 ABERTURA", "ABERTURA 2:00", "1. ABERTURA - 10 min", colunas do Excel…
+window.parseRundownText = txt => {
+  const TIME = /^(\d{1,2})[:hH.](\d{2})(?::(\d{2}))?(?=\s|$|[-–|;,])/;
+  const rows = String(txt || "").replace(/\t/g, "  ").split(/\r?\n/).map(l => l.trim()).filter(Boolean).map(l => {
+    let line = l, lead = "", dur = "";
+    let m = TIME.exec(line);
+    if (m) { lead = m[0]; line = line.slice(m[0].length); }
+    else line = line.replace(/^(?:[-•*·▪►>]+|\d{1,3}\s*[.)ºª°\-–]|\d{1,3}\s+(?=[A-Za-zÀ-ú]))\s*/, "");
+    if (!lead) { m = TIME.exec(line); if (m) { lead = m[0]; line = line.slice(m[0].length); } }
+    // duração: o último "m:ss"/"h:mm:ss" ou "10 min" / 10' da linha
+    const d1 = line.match(/(\d{1,2}(?::\d{2}){1,2})(?!.*\d{1,2}:\d{2})/), d2 = line.match(/(\d+)\s*(?:min(?:utos?)?\b|')/i);
+    if (d1) { dur = d1[1]; line = line.replace(d1[0], " "); } else if (d2) { dur = d2[1] + " min"; line = line.replace(d2[0], " "); }
+    const title = line.replace(/\s{2,}/g, " ").replace(/^[\s\-–|:;,.]+|[\s\-–|:;,.]+$/g, "").trim();
+    return { title, lead, dur };
+  });
+  // hora do dia se a maioria das linhas começa com um horário que só cresce
+  const leads = rows.filter(r => r.lead).map(r => clkSec(hhmm(r.lead)));
+  const growing = leads.length >= 2 && leads.every((t, i) => i === 0 || t >= leads[i - 1] || leads[i - 1] - t > 12 * 3600);
+  const hora = leads.length >= Math.max(2, rows.length * 0.5) && growing;
+  const first = rows.findIndex(r => r.lead || r.dur);
+  const blocks = rows.filter((r, i) => i >= first || first < 0).map(r => hora ? { title: r.title, at: r.lead, dur: r.dur } : { title: r.title, at: "", dur: r.dur || r.lead });
+  return rdNormalize(blocks, hora ? "hora" : "", "");
+};
+// reduz a foto antes de mandar (mais rápida e mais barata)
+async function shrinkPhoto(file) {
+  const max = 2000;
+  try {
+    const img = await createImageBitmap(file);
+    const k = Math.min(1, max / Math.max(img.width, img.height));
+    const c = document.createElement("canvas"); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    return c.toDataURL("image/jpeg", 0.85);
+  } catch (e) {
+    return await new Promise((res, rej) => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.onerror = rej; fr.readAsDataURL(file); });
+  }
+}
+let rdImp = null;
+function rdImpPreview(R, note) {
+  rdImp = R;
+  const box = $("#rdimp"); if (!box) return;
+  if (!R.items.length) { box.innerHTML = `<div class="rdwarn">Nenhum bloco encontrado.${note ? " " + esc(note) : ""}</div>`; return; }
+  box.innerHTML = `<div class="mu sm" style="margin:10px 0 6px">CONFIRA · ${R.items.length} bloco${R.items.length > 1 ? "s" : ""} · ${R.mode === "hora" ? `🕐 por hora do dia${R.end ? `, fim ${esc(R.end)}` : ""}` : "⏱ por duração"}</div>
+    ${note ? `<div class="rdwarn">${esc(note)}</div>` : ""}
+    <div class="rclist" style="max-height:38vh">${R.items.map((x, i) => `<div class="row improw"><span class="num mu">${i + 1}</span>${R.mode === "hora" ? `<b class="num">${esc(x.at)}</b>` : ""}<span style="flex:1">${esc(x.title)}</span><span class="num mu">${x.dur ? mmss(x.dur) : R.mode === "hora" ? "" : "livre"}</span></div>`).join("")}</div>
+    <div class="mu sm" style="margin-top:6px">Depois de usar, dá para corrigir qualquer bloco no editor (salva sozinho).</div>
+    <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn" onclick="rdApply(rdImp.items,rdImp.mode,rdImp.end,'add','importado')">+ ADICIONAR NO FIM</button><button class="btn red" onclick="rdApply(rdImp.items,rdImp.mode,rdImp.end,'replace','importado')">✓ USAR ESTE ROTEIRO</button></div>`;
+}
+window.rdImport = () => {
+  const ai = WHO.aiPhoto;
+  const b = modal("MONTAR ROTEIRO POR FOTO OU TEXTO", `
+    ${ai ? `<div class="row"><label class="btn red big" style="cursor:pointer">📷 TIRAR OU ESCOLHER FOTO<input type="file" accept="image/*" hidden onchange="rdPhoto(this.files[0])"></label><span class="mu sm">Foto do roteiro impresso, bem reta e com boa luz. A IA lê os blocos, horários e durações.</span></div>`
+      : `<div class="hint" style="margin:0">📷 <b>Foto com IA:</b> configure a CHAVE DA API em CONFIGURAÇÃO → ROTEIRO POR FOTO. Enquanto isso, use o texto abaixo.</div>`}
+    <div class="mu sm" style="margin:14px 0 6px">${ai ? "OU " : ""}COLE O TEXTO DO ROTEIRO — sem internet. Dica: no iPhone, abra a foto e toque em <b>Texto ao Vivo</b>; no Android, use o <b>Google Lens</b> → Copiar texto. Também serve texto do WhatsApp, Word ou Excel.</div>
+    <textarea id="rdtxt" rows="7" style="width:100%" placeholder="20:00 ABERTURA&#10;20:10 PAINEL 1&#10;20:40 INTERVALO&#10;&#10;ou&#10;&#10;ABERTURA 10:00&#10;PAINEL 1 30 min"></textarea>
+    <div class="row" style="justify-content:flex-end;margin-top:6px"><button class="btn" onclick="rdText()">MONTAR A PARTIR DO TEXTO</button></div>
+    <div id="rdimp"></div>`);
+  setTimeout(() => $("#rdtxt", b)?.focus(), 50);
+};
+window.rdText = () => rdImpPreview(parseRundownText($("#rdtxt").value));
+window.rdPhoto = async file => {
+  if (!file) return;
+  const box = $("#rdimp");
+  box.innerHTML = `<div class="row" style="margin-top:12px"><span class="spin"></span><span class="mu">Lendo a foto… (uns 10 a 40 segundos)</span></div>`;
+  try {
+    const img = await shrinkPhoto(file);
+    const res = await api("POST", "/api/rundown/photo", { image: img });
+    rdImpPreview(rdNormalize(res.blocks || [], res.mode, res.end), res.note);
+  } catch (e) { box.innerHTML = `<div class="rdwarn">${esc(e.message)}</div>`; }
 };
 window.parseDur = v => { const p = String(v).split(":").map(Number); return p.reduce((a, x) => a * 60 + (x || 0), 0); };
 // remap: de onde veio cada bloco (para o bloco NO AR continuar o mesmo quando a ordem muda)

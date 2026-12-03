@@ -30,7 +30,7 @@ func (h *Hub) routes(static fs.FS) *http.ServeMux {
 	})
 	m.HandleFunc("GET /api/whoami", func(w http.ResponseWriter, r *http.Request) {
 		cfgMu.RLock(); lock := h.cfg.PanelPIN != ""; cfgMu.RUnlock()
-		writeJSON(w, map[string]any{"local": isLocal(r), "canControl": h.canControl(r) == nil, "addr": r.RemoteAddr, "version": AppVersion, "role": h.roleOf(r), "panelLock": lock})
+		writeJSON(w, map[string]any{"local": isLocal(r), "canControl": h.canControl(r) == nil, "addr": r.RemoteAddr, "version": AppVersion, "role": h.roleOf(r), "panelLock": lock, "aiPhoto": h.photoKey() != ""})
 	})
 	m.HandleFunc("GET /api/events", func(w http.ResponseWriter, r *http.Request) {
 		min := r.URL.Query().Get("min")
@@ -73,8 +73,9 @@ func (h *Hub) routes(static fs.FS) *http.ServeMux {
 		pin, adm, pnl, dir := c.ControlPIN != "", c.AdminPIN != "", c.PanelPIN != "", c.DirectorKey != ""
 		tg, em := c.Telegram.Token != "", c.Email.Pass != ""
 		c.ControlPIN, c.AdminPIN, c.Telegram.Token, c.Email.Pass = "", "", "", ""
-		c.PanelPIN, c.DirectorKey, c.SessionKey = "", "", ""
-		writeJSON(w, map[string]any{"config": c, "pinSet": pin, "adminPinSet": adm, "panelPinSet": pnl, "directorOn": dir, "telegramTokenSet": tg, "emailPassSet": em, "local": isLocal(r), "dataDir": h.paths.Root})
+		ai := c.AIKey != ""
+		c.PanelPIN, c.DirectorKey, c.SessionKey, c.AIKey = "", "", "", ""
+		writeJSON(w, map[string]any{"config": c, "pinSet": pin, "adminPinSet": adm, "panelPinSet": pnl, "directorOn": dir, "aiKeySet": ai, "telegramTokenSet": tg, "emailPassSet": em, "local": isLocal(r), "dataDir": h.paths.Root})
 	})
 	m.HandleFunc("PUT /api/config", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
@@ -82,6 +83,7 @@ func (h *Hub) routes(static fs.FS) *http.ServeMux {
 			NewPIN      *string `json:"newPin"`
 			NewAdminPIN *string `json:"newAdminPin"`
 			NewPanelPIN *string `json:"newPanelPin"`
+			NewAIKey    *string `json:"newAiKey"`
 		}
 		if !readJSON(w, r, &in) { return }
 		cfgMu.Lock()
@@ -113,6 +115,7 @@ func (h *Hub) routes(static fs.FS) *http.ServeMux {
 			if in.NewPIN != nil { c.ControlPIN = strings.TrimSpace(*in.NewPIN) }
 			if in.NewAdminPIN != nil { c.AdminPIN = strings.TrimSpace(*in.NewAdminPIN) }
 			if in.NewPanelPIN != nil { c.PanelPIN = strings.TrimSpace(*in.NewPanelPIN) }
+			if in.NewAIKey != nil { c.AIKey = strings.TrimSpace(*in.NewAIKey) }
 			c.UpdateRepo = strings.TrimSpace(in.UpdateRepo)
 			c.UpdateCheckOff = in.UpdateCheckOff
 			c.UpdateAuto = in.UpdateAuto
@@ -516,6 +519,7 @@ func (h *Hub) routes(static fs.FS) *http.ServeMux {
 		if err := h.RundownAction(r.PathValue("action"), originOf(r), nil); err != nil { httpErr(w, 400, err.Error()); return }
 		writeJSON(w, ok())
 	}
+	m.HandleFunc("POST /api/rundown/photo", h.rundownPhoto)
 	m.HandleFunc("POST /api/rundown/{action}", rdAct)
 	m.HandleFunc("GET /api/rundown/{action}", rdAct) // para botões do Companion (Generic HTTP GET)
 	// ---- atalhos para Companion ----

@@ -1,4 +1,11 @@
-## Novidades da V2.17.1
+## Novidades da V2.18
+
+- **Roteiro por foto**: no editor do roteiro (RELÓGIO), **📷 FOTO / TEXTO → TIRAR OU ESCOLHER FOTO**. Fotografe o rundown impresso (pelo celular também, inclusive pelo link do diretor) e a IA lê os blocos, horários e durações. Ela percebe sozinha se o roteiro é por hora do dia ou por duração e avisa o que ficou ilegível.
+- Antes de usar, aparece a lista para **conferir**: **✓ USAR ESTE ROTEIRO** troca o roteiro, **+ ADICIONAR NO FIM** junta ao que já existe. Depois dá para corrigir qualquer bloco no editor.
+- A foto precisa de internet e de uma **chave da API da Anthropic** (CONFIGURAÇÃO → ROTEIRO POR FOTO). A chave fica só no computador do rack e nunca é mostrada de volta. Cada foto custa poucos centavos de dólar.
+- **Sem internet ou sem chave**: cole o texto do roteiro na mesma janela (Texto ao Vivo do iPhone, Google Lens no Android, WhatsApp, Word ou Excel) e aperte **MONTAR A PARTIR DO TEXTO**. Entende linhas como `20:15 ABERTURA`, `ABERTURA 10:00`, `PAINEL 1 — 30 min` e colunas copiadas do Excel.
+
+## Da V2.17.1
 
 - **Corrigido: o painel travava depois de rolar a página** em outro computador ou no tablet (arrastando a barra de rolagem ou rolando com o dedo). O relógio e os equipamentos paravam de atualizar até recarregar a página. Agora rolar não trava mais nada.
 

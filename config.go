@@ -111,6 +111,7 @@ type Config struct {
 	PanelPIN          string           `json:"panelPin,omitempty"`     // senha para VER o painel em outros aparelhos ("" = livre na rede)
 	DirectorKey       string           `json:"directorKey,omitempty"`  // link do diretor: só relógio/roteiro ("" = desligado)
 	SessionKey        string           `json:"sessionKey,omitempty"`   // assina o acesso lembrado em cada aparelho
+	AIKey             string           `json:"aiKey,omitempty"`        // chave da API da Anthropic (ROTEIRO POR FOTO)
 	ControlEnabled    bool             `json:"controlEnabled"`
 	AllowRemoteControl bool            `json:"allowRemoteControl"`
 	ControlPIN        string           `json:"controlPin"`

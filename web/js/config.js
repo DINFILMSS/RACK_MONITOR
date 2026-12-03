@@ -5,7 +5,7 @@ let CFG = null, showPorts = false;
 async function vConfig() {
   if (staticRendered === "cfg") return;
   staticRendered = "cfg";
-  const r = await api("GET", "/api/config"); CFG = r.config; CFG._pinSet = r.pinSet; CFG._adminSet = r.adminPinSet; CFG._tgSet = r.telegramTokenSet; CFG._emSet = r.emailPassSet; CFG._local = r.local; CFG._panelSet = r.panelPinSet; CFG._dirOn = r.directorOn; CFG._dir = r.dataDir;
+  const r = await api("GET", "/api/config"); CFG = r.config; CFG._pinSet = r.pinSet; CFG._adminSet = r.adminPinSet; CFG._tgSet = r.telegramTokenSet; CFG._emSet = r.emailPassSet; CFG._local = r.local; CFG._panelSet = r.panelPinSet; CFG._dirOn = r.directorOn; CFG._aiSet = r.aiKeySet; CFG._dir = r.dataDir;
   const net = await api("GET", "/api/netinfo").catch(() => ({ ips: [] }));
   CFG._prefix = (net.ips.find(i => i.startsWith("192.168.10.")) || net.ips[0] || "192.168.10.1").split(".").slice(0, 3).join(".");
   drawConfig();
@@ -129,6 +129,12 @@ function drawConfig() {
       <label>SENHA DE ADMINISTRADOR (alterar a configuração por outro aparelho)<input type="password" placeholder="${c._adminSet ? "•••• (definida — digite para trocar)" : "sem senha: só este computador altera"}" onchange="CFG.newAdminPin=this.value"></label></div>
       <div class="hint" style="margin-top:8px">Sem senha de administrador, a configuração só pode ser alterada <b>neste computador</b>; tablets e celulares continuam vendo tudo. Padrão de fábrica: <b>somente leitura</b>. Mesmo permitidos, os comandos ficam travados até alguém clicar em 🔒 COMANDOS, e a liberação expira sozinha. Tudo é registrado na linha do tempo.</div>`
       : `<div class="hint">Estas opções só podem ser alteradas no computador do rack (localhost).</div>`}</div>
+
+  <div class="card wide"><h2>ROTEIRO POR FOTO (IA)</h2>
+    ${c._local ? `<div class="form"><label>CHAVE DA API DA ANTHROPIC<input type="password" autocomplete="off" placeholder="${c._aiSet ? "•••• (definida — cole outra para trocar)" : "sk-ant-… (sem chave: só COLAR TEXTO)"}" onchange="CFG.newAiKey=this.value"></label></div>
+      ${c._aiSet ? `<div class="row" style="margin-top:6px"><button class="btn ghost" onclick="CFG.newAiKey='';toast('A chave será removida ao SALVAR CONFIGURAÇÃO.','warn')">TIRAR A CHAVE</button></div>` : ""}`
+      : `<div class="hint">A chave só pode ser definida no computador do rack. ${c._aiSet ? "<b style='color:var(--ok)'>Chave configurada.</b>" : "Ainda sem chave."}</div>`}
+    <div class="hint" style="margin-top:10px">No RELÓGIO, <b>📷 FOTO / TEXTO</b> monta o roteiro a partir da foto do roteiro impresso: a foto vai para a IA da Anthropic (Claude), que devolve os blocos, horários e durações para você conferir antes de usar. Precisa de <b>internet</b> neste computador e de uma chave da API: crie uma conta em <b>platform.claude.com</b>, coloque créditos e gere a chave em <b>API Keys</b>. Cada foto custa poucos centavos de dólar. Sem chave, o <b>COLAR TEXTO</b> funciona sem internet (use o Texto ao Vivo do iPhone ou o Google Lens para copiar o texto da foto).</div></div>
 
   <div class="card wide"><h2>ACESSO PELA REDE · LINK DO DIRETOR</h2>
     ${c._local ? `<div class="form"><label>SENHA DO PAINEL (para ver o painel em outros aparelhos)<input type="password" placeholder="${c._panelSet ? "•••• (definida — digite para trocar)" : "sem senha: qualquer aparelho da rede vê o painel"}" onchange="CFG.newPanelPin=this.value"></label></div>
@@ -254,12 +260,13 @@ window.dirCopy = b => {
 window.dirNew = async () => { if (await confirmBox("NOVO LINK DO DIRETOR", "O link atual para de funcionar e o diretor precisa abrir o link novo.", "GERAR NOVO")) dirDraw("new"); };
 window.dirOff = async () => { if (await confirmBox("DESLIGAR LINK DO DIRETOR", "O aparelho do diretor perde o acesso ao relógio na hora.", "DESLIGAR")) dirDraw("off"); };
 window.saveCfg = async () => {
-  const body = Object.assign({}, CFG); ["_pinSet", "_adminSet", "_tgSet", "_emSet", "_local", "_dir", "_prefix", "_panelSet", "_dirOn"].forEach(k => delete body[k]);
+  const body = Object.assign({}, CFG); ["_pinSet", "_adminSet", "_tgSet", "_emSet", "_local", "_dir", "_prefix", "_panelSet", "_dirOn", "_aiSet"].forEach(k => delete body[k]);
   if (CFG.newPin === undefined) delete body.newPin;
   if (CFG.newAdminPin === undefined) delete body.newAdminPin;
   if (CFG.newPanelPin === undefined) delete body.newPanelPin;
+  if (CFG.newAiKey === undefined) delete body.newAiKey;
   body.pairs = (body.pairs || []).filter(p => p.primary && p.backup && p.primary !== p.backup);
-  try { await api("PUT", "/api/config", body); toast("Configuração salva e aplicada.", "ok"); staticRendered = ""; setTimeout(render, 400); }
+  try { await api("PUT", "/api/config", body); toast("Configuração salva e aplicada.", "ok"); WHO = await api("GET", "/api/whoami").catch(() => WHO); staticRendered = ""; setTimeout(render, 400); }
   catch (e) { toast(esc(e.message), "crit"); }
 };
 window.scan = async () => {
