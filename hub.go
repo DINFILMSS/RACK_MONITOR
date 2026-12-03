@@ -641,6 +641,14 @@ func (h *Hub) snapshotLocked() []byte {
 
 func (h *Hub) Snapshot() []byte { h.mu.Lock(); defer h.mu.Unlock(); return h.snapshotLocked() }
 
+// DirectorSnapshot: o que o link do diretor recebe — só o relógio/roteiro.
+func (h *Hub) DirectorSnapshot() []byte {
+	h.mu.Lock(); defer h.mu.Unlock()
+	b, _ := json.Marshal(map[string]any{"app": "RACK MONITOR BY DON", "version": AppVersion, "now": time.Now(), "demo": h.demo,
+		"director": true, "rundown": h.rundown, "devices": []any{}, "alerts": []any{}, "rules": map[string]any{}})
+	return b
+}
+
 func (h *Hub) run() {
 	tick := time.NewTicker(250 * time.Millisecond)
 	eval := time.NewTicker(1 * time.Second)

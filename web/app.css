@@ -462,3 +462,14 @@ body.solomode .clk-blk b.long{font-size:min(9.5vw,24vh)}
 @media(max-width:820px){#rdedit .rdrow{flex-wrap:wrap}}
 #rdedit .btn.pin.on.off{border-color:var(--red);background:rgba(234,42,58,.15)}
 #rdedit .rdrow.onair .tag.onair{display:inline-block}
+/* acesso: tela de senha do painel e modo diretor */
+body.loginmode #top,body.loginmode #nav,body.loginmode #banner,body.loginmode #conn{display:none!important}
+.login{max-width:380px;margin:12vh auto 0;text-align:center;padding:26px}
+.login img{width:150px;margin-bottom:6px}
+.login h2{justify-content:center}
+.login .hint{text-align:left;margin:10px 0 14px}
+.login #lgerr{margin-top:10px}
+body.dirmode #nav,body.dirmode #statusPill,body.dirmode #recWatch,body.dirmode #ctrlBtn,body.dirmode #soundBtn,body.dirmode #updBtn,body.dirmode #banner{display:none!important}
+.dirlink{font-size:13px;min-width:0;width:100%}
+#dirbox .row{flex-wrap:wrap}
+.cfg>.card{min-width:0}

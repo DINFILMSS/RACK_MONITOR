@@ -127,7 +127,7 @@ function vClock() {
     rdMode = r.mode === "hora" ? "hora" : ""; rdEnd = r.end || "";
     rdEdit = items.length ? items.map((x, i) => Object.assign({}, x, { _o: i })) : [{ title: "ABERTURA", dur: 120 }, { title: "BLOCO 1", dur: 900 }, { title: "INTERVALO", dur: 300 }].map(x => Object.assign(x, { _o: -1 }));
     rdWarn = [];
-    $("#view").innerHTML = `<div id="clklive"></div><div class="card" style="margin-top:14px"><h2>ROTEIRO (RUNDOWN) DESTE JOB <span class="r"><button class="btn" onclick="rdCopy()" title="Copiar blocos e tempos do roteiro de um job anterior">⧉ COPIAR DE OUTRO DIA</button><button class="btn" onclick="rdAdd()">+ BLOCO</button><button class="btn red" onclick="rdSave()">SALVAR ROTEIRO</button></span></h2>
+    $("#view").innerHTML = `<div id="clklive"></div><div class="card" style="margin-top:14px"><h2>ROTEIRO (RUNDOWN) DESTE JOB <span class="r">${isDirector() ? "" : `<button class="btn" onclick="rdCopy()" title="Copiar blocos e tempos do roteiro de um job anterior">⧉ COPIAR DE OUTRO DIA</button>`}<button class="btn" onclick="rdAdd()">+ BLOCO</button><button class="btn red" onclick="rdSave()">SALVAR ROTEIRO</button></span></h2>
       <div class="row rdmode" id="rdmode"></div>
       <div class="hint" id="rdhint"></div>
       <div id="rdedit" style="margin-top:10px"></div></div>`;
@@ -146,7 +146,7 @@ function drawRd(skipSave) {
   $("#rdhint").innerHTML = (hora
     ? `<b>HORA DO DIA:</b> cada bloco tem a hora em que entra (20:15, 2015 ou 20h15). <b>Ajusta sozinho:</b> arraste pelo ⠿ (ou ↑ ↓), mude uma duração, insira (＋) ou apague um bloco e os horários seguintes andam juntos. Mudar a hora de um bloco empurra os de depois. <b>📌 hora fixa</b>: o bloco não sai do horário (intervalo, link ao vivo); o bloco antes dele estica ou encolhe. Fim vazio = último bloco conta para cima.`
     : `<b>DURAÇÃO:</b> duração vazia = cronômetro livre (conta para cima). Arraste pelo ⠿ (ou ↑ ↓) para mudar a ordem; ＋ insere um bloco logo abaixo.`) +
-    ` <b style="color:var(--ok)">Salva sozinho</b> a cada alteração — dá para mexer com o programa no ar: o bloco no ar continua o mesmo. Cada início de bloco vira um MARCADOR com o timecode dos gravadores (entra na EDL e nos relatórios). Stream Deck: GET <code>http://${esc(location.hostname)}:${location.port || 80}/api/rundown/next</code> (também <code>start</code>, <code>prev</code>).`;
+    ` <b style="color:var(--ok)">Salva sozinho</b> a cada alteração — dá para mexer com o programa no ar: o bloco no ar continua o mesmo. Cada início de bloco vira um MARCADOR com o timecode dos gravadores (entra na EDL e nos relatórios). ${isDirector() ? "" : `Stream Deck: GET <code>http://${esc(location.hostname)}:${location.port || 80}/api/rundown/next</code> (também <code>start</code>, <code>prev</code>).`}`;
   const durs = rdDurs(rdEdit, rdMode, rdEnd);
   const R = S.rundown || {}, live = R.current >= 0 && !valid(R.ended) ? R.current : -1;
   const n = rdEdit.length;

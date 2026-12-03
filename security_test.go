@@ -86,3 +86,49 @@ func TestAdminLockout(t *testing.T) {
 	g.ServeHTTP(w, req("PUT", "/api/config", "10.0.0.5:8787", "10.0.0.98:1", map[string]string{"Content-Type": "application/json", "X-Admin-Pin": "4321"}, "{}"))
 	if w.Code != 200 { t.Fatalf("outro aparelho bloqueado: HTTP %d", w.Code) }
 }
+
+func TestPanelLockAndDirector(t *testing.T) {
+	h := testHub()
+	h.cfg.SessionKey, h.cfg.PanelPIN, h.cfg.DirectorKey = "sk-teste", "9999", "chave-diretor"
+	reached := false
+	g := h.guard(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { reached = true }))
+	lan, local := "192.168.10.40:5000", "127.0.0.1:5000"
+	host := "192.168.10.30:8787"
+	ck := func(role, secret string) map[string]string {
+		return map[string]string{"Cookie": accessCookie + "=" + signAccess("sk-teste", role, secret), "Content-Type": "application/json"}
+	}
+	full, dir := ck(roleFull, "9999"), ck(roleDir, "chave-diretor")
+	cases := []struct {
+		name string
+		r    *http.Request
+		pass bool
+	}{
+		{"rack local sem senha", req("GET", "/api/state", "localhost:8787", local, nil, ""), true},
+		{"tablet sem senha: estado", req("GET", "/api/state", host, lan, nil, ""), false},
+		{"tablet sem senha: sse", req("GET", "/sse", host, lan, nil, ""), false},
+		{"tablet sem senha: tela de login", req("GET", "/api/whoami", host, lan, nil, ""), true},
+		{"tablet sem senha: arquivos da página", req("GET", "/js/core.js", host, lan, nil, ""), true},
+		{"Companion continua", req("GET", "/api/rundown/next", host, lan, nil, ""), true},
+		{"tablet com senha", req("GET", "/api/state", host, lan, full, ""), true},
+		{"senha antiga (trocada)", req("GET", "/api/state", host, lan, ck(roleFull, "1111"), ""), false},
+		{"diretor: sse", req("GET", "/sse", host, lan, dir, ""), true},
+		{"diretor: muda o roteiro", req("PUT", "/api/rundown", host, lan, dir, "{}"), true},
+		{"diretor: próximo bloco", req("POST", "/api/rundown/next", host, lan, dir, "{}"), true},
+		{"diretor: estado completo", req("GET", "/api/state", host, lan, dir, ""), false},
+		{"diretor: eventos", req("GET", "/api/events", host, lan, dir, ""), false},
+		{"diretor: comandos", req("POST", "/api/control", host, lan, dir, "{}"), false},
+		{"diretor: roteiros antigos", req("GET", "/api/rundowns", host, lan, dir, ""), false},
+		{"diretor com link antigo", req("GET", "/sse", host, lan, ck(roleDir, "outra"), ""), false},
+		{"cookie forjado", req("GET", "/api/state", host, lan, map[string]string{"Cookie": accessCookie + "=painel.1.abc"}, ""), false},
+	}
+	for _, c := range cases {
+		reached = false
+		w := httptest.NewRecorder()
+		g.ServeHTTP(w, c.r)
+		if reached != c.pass { t.Errorf("%s: passou=%v (HTTP %d %s), queria %v", c.name, reached, w.Code, w.Body.String(), c.pass) }
+	}
+	// sem senha do painel, a rede vê tudo (como antes), mas o diretor continua só no relógio
+	h.cfg.PanelPIN = ""
+	if r := req("GET", "/api/state", host, lan, nil, ""); h.roleOf(r) != roleFull { t.Error("sem senha deveria liberar o painel") }
+	if r := req("GET", "/api/state", host, lan, dir, ""); h.roleOf(r) != roleDir { t.Error("diretor deveria continuar restrito") }
+}

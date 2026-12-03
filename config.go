@@ -108,6 +108,9 @@ type Config struct {
 	UpdateBadVersion  string           `json:"updateBadVersion,omitempty"` // versão que falhou e foi desfeita: não instala sozinho de novo
 	AdminPIN          string           `json:"adminPin"`       // senha para alterar a configuração por outro aparelho
 	AllowedHosts      []string         `json:"allowedHosts,omitempty"` // nomes DNS extras pelos quais o painel pode ser acessado
+	PanelPIN          string           `json:"panelPin,omitempty"`     // senha para VER o painel em outros aparelhos ("" = livre na rede)
+	DirectorKey       string           `json:"directorKey,omitempty"`  // link do diretor: só relógio/roteiro ("" = desligado)
+	SessionKey        string           `json:"sessionKey,omitempty"`   // assina o acesso lembrado em cada aparelho
 	ControlEnabled    bool             `json:"controlEnabled"`
 	AllowRemoteControl bool            `json:"allowRemoteControl"`
 	ControlPIN        string           `json:"controlPin"`

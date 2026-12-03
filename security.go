@@ -68,7 +68,7 @@ func needsAdmin(r *http.Request) bool {
 		return strings.HasPrefix(p, "/api/profiles/")
 	case http.MethodPost:
 		switch p {
-		case "/api/protect", "/api/auxcfg", "/api/auxcfg/bulk", "/api/profiles", "/api/profiles/load", "/api/profiles/import":
+		case "/api/director", "/api/protect", "/api/auxcfg", "/api/auxcfg/bulk", "/api/profiles", "/api/profiles/load", "/api/profiles/import":
 			return true
 		}
 	}
@@ -153,6 +153,18 @@ func (h *Hub) guard(next http.Handler) http.Handler {
 				httpErr(w, 415, "Envie JSON (Content-Type: application/json).")
 				return
 			}
+		}
+		// senha do painel / link do diretor
+		switch role := h.roleOf(r); {
+		case role == roleFull, !api, openRoute(r):
+		case role == roleDir && directorRoute(r):
+		default:
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(401)
+			msg := "Digite a senha do painel."
+			if role == roleDir { msg = "O link do diretor só abre o relógio e o roteiro." }
+			fmt.Fprintf(w, `{"ok":false,"needLogin":%v,"error":%q}`, role != roleDir, msg)
+			return
 		}
 		if needsAdmin(r) && !isLocal(r) {
 			if admin == "" {

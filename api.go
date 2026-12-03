@@ -29,7 +29,8 @@ func (h *Hub) routes(static fs.FS) *http.ServeMux {
 		w.Write(h.Snapshot())
 	})
 	m.HandleFunc("GET /api/whoami", func(w http.ResponseWriter, r *http.Request) {
-		writeJSON(w, map[string]any{"local": isLocal(r), "canControl": h.canControl(r) == nil, "addr": r.RemoteAddr, "version": AppVersion})
+		cfgMu.RLock(); lock := h.cfg.PanelPIN != ""; cfgMu.RUnlock()
+		writeJSON(w, map[string]any{"local": isLocal(r), "canControl": h.canControl(r) == nil, "addr": r.RemoteAddr, "version": AppVersion, "role": h.roleOf(r), "panelLock": lock})
 	})
 	m.HandleFunc("GET /api/events", func(w http.ResponseWriter, r *http.Request) {
 		min := r.URL.Query().Get("min")
@@ -69,16 +70,18 @@ func (h *Hub) routes(static fs.FS) *http.ServeMux {
 	m.HandleFunc("GET /api/config", func(w http.ResponseWriter, r *http.Request) {
 		cfgMu.RLock(); c := *h.cfg; cfgMu.RUnlock()
 		// senhas e tokens nunca saem do computador do rack
-		pin, adm := c.ControlPIN != "", c.AdminPIN != ""
+		pin, adm, pnl, dir := c.ControlPIN != "", c.AdminPIN != "", c.PanelPIN != "", c.DirectorKey != ""
 		tg, em := c.Telegram.Token != "", c.Email.Pass != ""
 		c.ControlPIN, c.AdminPIN, c.Telegram.Token, c.Email.Pass = "", "", "", ""
-		writeJSON(w, map[string]any{"config": c, "pinSet": pin, "adminPinSet": adm, "telegramTokenSet": tg, "emailPassSet": em, "local": isLocal(r), "dataDir": h.paths.Root})
+		c.PanelPIN, c.DirectorKey, c.SessionKey = "", "", ""
+		writeJSON(w, map[string]any{"config": c, "pinSet": pin, "adminPinSet": adm, "panelPinSet": pnl, "directorOn": dir, "telegramTokenSet": tg, "emailPassSet": em, "local": isLocal(r), "dataDir": h.paths.Root})
 	})
 	m.HandleFunc("PUT /api/config", func(w http.ResponseWriter, r *http.Request) {
 		var in struct {
 			Config
 			NewPIN      *string `json:"newPin"`
 			NewAdminPIN *string `json:"newAdminPin"`
+			NewPanelPIN *string `json:"newPanelPin"`
 		}
 		if !readJSON(w, r, &in) { return }
 		cfgMu.Lock()
@@ -109,6 +112,7 @@ func (h *Hub) routes(static fs.FS) *http.ServeMux {
 			c.AllowRemoteControl = in.AllowRemoteControl
 			if in.NewPIN != nil { c.ControlPIN = strings.TrimSpace(*in.NewPIN) }
 			if in.NewAdminPIN != nil { c.AdminPIN = strings.TrimSpace(*in.NewAdminPIN) }
+			if in.NewPanelPIN != nil { c.PanelPIN = strings.TrimSpace(*in.NewPanelPIN) }
 			c.UpdateRepo = strings.TrimSpace(in.UpdateRepo)
 			c.UpdateCheckOff = in.UpdateCheckOff
 			c.UpdateAuto = in.UpdateAuto
@@ -217,6 +221,11 @@ func (h *Hub) routes(static fs.FS) *http.ServeMux {
 		if res == nil { res = []Found{} }
 		writeJSON(w, res)
 	})
+	// ---- acesso pela rede: senha do painel e link do diretor ----
+	m.HandleFunc("POST /api/login", h.login)
+	m.HandleFunc("POST /api/logout", func(w http.ResponseWriter, r *http.Request) { clearAccess(w); writeJSON(w, ok()) })
+	m.HandleFunc("GET /d/{key}", h.directorLink)
+	m.HandleFunc("POST /api/director", h.directorAdmin)
 	m.HandleFunc("GET /api/netinfo", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, map[string]any{"ips": localIPs()}) })
 	// ---- jobs ----
 	m.HandleFunc("GET /api/jobs", func(w http.ResponseWriter, r *http.Request) { writeJSON(w, h.ListJobs()) })
@@ -573,9 +582,12 @@ func (h *Hub) sse(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("X-Accel-Buffering", "no")
+	dir := h.roleOf(r) == roleDir // diretor: só o relógio/roteiro, nada do resto do painel
+	snap := h.Snapshot
+	if dir { snap = h.DirectorSnapshot }
 	ch := h.Subscribe()
 	defer h.Unsubscribe(ch)
-	fmt.Fprintf(w, "retry: 1500\nevent: state\ndata: %s\n\n", h.Snapshot())
+	fmt.Fprintf(w, "retry: 1500\nevent: state\ndata: %s\n\n", snap())
 	fl.Flush()
 	ka := time.NewTicker(15 * time.Second)
 	defer ka.Stop()
@@ -583,6 +595,16 @@ func (h *Hub) sse(w http.ResponseWriter, r *http.Request) {
 		select {
 		case <-r.Context().Done(): return
 		case msg := <-ch:
+			if dir {
+				// troca qualquer novidade pelo estado resumido; eventos do log não vão
+				for n := 0; n < 64; n++ {
+					select { case <-ch: continue; default: }
+					break
+				}
+				fmt.Fprintf(w, "event: state\ndata: %s\n\n", snap())
+				fl.Flush()
+				continue
+			}
 			w.Write(msg)
 			// esvazia o que estiver na fila antes de enviar
 			for n := 0; n < 64; n++ {

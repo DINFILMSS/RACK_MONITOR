@@ -1,9 +1,17 @@
-RACK MONITOR BY DON  ·  V2.16
+RACK MONITOR BY DON  ·  V2.17
 =====================================================================
 Monitor de rack de transmissão: ATEM, HyperDeck, VideoHub e qualquer
 equipamento IP. Um único arquivo .exe — sem instalador, sem .NET,
 sem compilação no Windows e SEM ATEM SDK.
 
+
+NOVO NA V2.17 — LINK DO DIRETOR E SENHA DO PAINEL
+---------------------------------------------------------------------
+• CONFIGURAÇÃO → ACESSO PELA REDE → CRIAR LINK DO DIRETOR: o diretor
+  abre o link no celular/notebook (mesma rede) e vê SÓ o relógio e o
+  roteiro, podendo mudar blocos, horários e apertar PRÓXIMO.
+• Defina também a SENHA DO PAINEL: sem ela, qualquer aparelho da rede
+  ainda consegue abrir o painel completo pelo endereço normal.
 
 NOVO NA V2.16 — ROTEIRO QUE SE AJUSTA SOZINHO
 ---------------------------------------------------------------------

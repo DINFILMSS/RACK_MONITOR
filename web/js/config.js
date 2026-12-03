@@ -5,7 +5,7 @@ let CFG = null, showPorts = false;
 async function vConfig() {
   if (staticRendered === "cfg") return;
   staticRendered = "cfg";
-  const r = await api("GET", "/api/config"); CFG = r.config; CFG._pinSet = r.pinSet; CFG._adminSet = r.adminPinSet; CFG._tgSet = r.telegramTokenSet; CFG._emSet = r.emailPassSet; CFG._local = r.local; CFG._dir = r.dataDir;
+  const r = await api("GET", "/api/config"); CFG = r.config; CFG._pinSet = r.pinSet; CFG._adminSet = r.adminPinSet; CFG._tgSet = r.telegramTokenSet; CFG._emSet = r.emailPassSet; CFG._local = r.local; CFG._panelSet = r.panelPinSet; CFG._dirOn = r.directorOn; CFG._dir = r.dataDir;
   const net = await api("GET", "/api/netinfo").catch(() => ({ ips: [] }));
   CFG._prefix = (net.ips.find(i => i.startsWith("192.168.10.")) || net.ips[0] || "192.168.10.1").split(".").slice(0, 3).join(".");
   drawConfig();
@@ -129,9 +129,18 @@ function drawConfig() {
       <label>SENHA DE ADMINISTRADOR (alterar a configuração por outro aparelho)<input type="password" placeholder="${c._adminSet ? "•••• (definida — digite para trocar)" : "sem senha: só este computador altera"}" onchange="CFG.newAdminPin=this.value"></label></div>
       <div class="hint" style="margin-top:8px">Sem senha de administrador, a configuração só pode ser alterada <b>neste computador</b>; tablets e celulares continuam vendo tudo. Padrão de fábrica: <b>somente leitura</b>. Mesmo permitidos, os comandos ficam travados até alguém clicar em 🔒 COMANDOS, e a liberação expira sozinha. Tudo é registrado na linha do tempo.</div>`
       : `<div class="hint">Estas opções só podem ser alteradas no computador do rack (localhost).</div>`}</div>
+
+  <div class="card wide"><h2>ACESSO PELA REDE · LINK DO DIRETOR</h2>
+    ${c._local ? `<div class="form"><label>SENHA DO PAINEL (para ver o painel em outros aparelhos)<input type="password" placeholder="${c._panelSet ? "•••• (definida — digite para trocar)" : "sem senha: qualquer aparelho da rede vê o painel"}" onchange="CFG.newPanelPin=this.value"></label></div>
+      ${c._panelSet ? `<div class="row" style="margin-top:6px"><button class="btn ghost" onclick="CFG.newPanelPin='';toast('A senha do painel será removida ao SALVAR CONFIGURAÇÃO.','warn')">TIRAR A SENHA DO PAINEL</button></div>` : ""}`
+      : `<div class="hint">A senha do painel só pode ser alterada no computador do rack.</div>`}
+    <div id="dirbox" style="margin-top:14px"></div>
+    <div class="hint" style="margin-top:10px"><b>LINK DO DIRETOR:</b> abre <b>só o RELÓGIO e o ROTEIRO</b> (mudar blocos, horários, PRÓXIMO). O monitor não manda mais nada para esse aparelho e recusa qualquer outro comando. Mande o link pelo WhatsApp; o aparelho precisa estar na mesma rede. <b>NOVO LINK</b> derruba o anterior.<br>
+      <b>SENHA DO PAINEL:</b> com ela, tablets, celulares e o telão pedem a senha uma vez (o aparelho fica lembrado). Este computador nunca pede. Os atalhos do Companion/Stream Deck (GET …/api/rundown/next, marcador, checklist, vigilância) continuam funcionando sem senha e as variáveis que o monitor envia ao Companion não mudam; só a leitura de /api/companion pelo Generic HTTP passa a exigir a senha. Trocar a senha desconecta os aparelhos que já tinham entrado.</div></div>
   </div>
   <div class="row" style="position:sticky;bottom:0;background:linear-gradient(transparent,var(--bg) 40%);padding:18px 0 6px"><span class="spacer"></span><button class="btn" onclick="staticRendered='';render()">DESCARTAR</button><button class="btn red big" onclick="saveCfg()">SALVAR CONFIGURAÇÃO</button></div>`;
   pfDraw();
+  dirDraw(c._local || c._dirOn ? "get" : "");
   api("GET", "/api/system").then(sy => {
     const el = $("#sysbox"); if (!el) return;
     if (!sy.local) { el.innerHTML = `<span class="hint">Opções do sistema só aparecem no computador do rack.</span>`; return; }
@@ -220,10 +229,35 @@ window.compTest = async (label, idx) => {
 };
 window.addDev = () => { CFG.devices.push({ name: "Novo equipamento", kind: "hyperdeck", host: CFG._prefix + ".", port: 9993, enabled: true, group: "" }); drawConfig(); };
 window.toggleWatch = (id, on) => { CFG.recWatch = (CFG.recWatch || []).filter(x => x !== id); if (on) CFG.recWatch.push(id); };
+// ---- link do diretor ----
+async function dirDraw(action) {
+  const box = $("#dirbox"); if (!box) return;
+  let D = null;
+  if (action) { try { D = await api("POST", "/api/director", { action }); } catch (e) { toast(esc(e.message), "crit"); } }
+  if (!D) { box.innerHTML = `<div class="row"><button class="btn red" onclick="dirDraw('${CFG._dirOn ? "get" : "new"}')">${CFG._dirOn ? "MOSTRAR LINK DO DIRETOR" : "⏱ CRIAR LINK DO DIRETOR"}</button></div>`; return; }
+  CFG._dirOn = !!D.key;
+  if (!D.key) { box.innerHTML = `<div class="row"><span class="mu sm">Link do diretor desligado.</span><button class="btn red" onclick="dirDraw('new')">⏱ CRIAR LINK DO DIRETOR</button></div>`; return; }
+  const port = location.port ? ":" + location.port : "";
+  const hosts = (D.ips || []).length ? D.ips : [location.hostname];
+  box.innerHTML = `${hosts.map(ip => { const u = `http://${ip}${port}/d/${D.key}`; return `<div class="row" style="margin-bottom:6px"><input class="num dirlink" readonly value="${esc(u)}" onclick="this.select()" style="flex:1"><button class="btn" onclick="dirCopy(this)">COPIAR</button><a class="btn ghost" href="https://wa.me/?text=${encodeURIComponent("Relógio do programa (RACK MONITOR): " + u)}" target="_blank" rel="noopener">WHATSAPP</a></div>`; }).join("")}
+    ${hosts.length > 1 ? `<div class="mu sm">Use o endereço da mesma rede do diretor (o computador tem ${hosts.length} redes).</div>` : ""}
+    ${D.panelLock ? `<div class="mu sm" style="color:var(--ok)">✓ Com a SENHA DO PAINEL definida, o diretor só consegue ver o relógio.</div>` : `<div class="rdwarn">⚠ Ainda <b>sem SENHA DO PAINEL</b>: o diretor consegue abrir o endereço normal do monitor (sem o /d/…) e ver o painel inteiro. Defina a senha do painel abaixo e salve para o bloqueio valer.</div>`}
+    <div class="row" style="margin-top:8px"><button class="btn" onclick="dirNew()">NOVO LINK</button><button class="btn ghost" onclick="dirOff()">DESLIGAR LINK</button></div>`;
+}
+window.dirDraw = dirDraw;
+window.dirCopy = b => {
+  const inp = b.parentNode.querySelector("input"); inp.select();
+  const done = () => toast("Link copiado.", "ok");
+  if (navigator.clipboard && window.isSecureContext) navigator.clipboard.writeText(inp.value).then(done, () => { document.execCommand("copy"); done(); });
+  else { document.execCommand("copy"); done(); }
+};
+window.dirNew = async () => { if (await confirmBox("NOVO LINK DO DIRETOR", "O link atual para de funcionar e o diretor precisa abrir o link novo.", "GERAR NOVO")) dirDraw("new"); };
+window.dirOff = async () => { if (await confirmBox("DESLIGAR LINK DO DIRETOR", "O aparelho do diretor perde o acesso ao relógio na hora.", "DESLIGAR")) dirDraw("off"); };
 window.saveCfg = async () => {
-  const body = Object.assign({}, CFG); ["_pinSet", "_adminSet", "_tgSet", "_emSet", "_local", "_dir", "_prefix"].forEach(k => delete body[k]);
+  const body = Object.assign({}, CFG); ["_pinSet", "_adminSet", "_tgSet", "_emSet", "_local", "_dir", "_prefix", "_panelSet", "_dirOn"].forEach(k => delete body[k]);
   if (CFG.newPin === undefined) delete body.newPin;
   if (CFG.newAdminPin === undefined) delete body.newAdminPin;
+  if (CFG.newPanelPin === undefined) delete body.newPanelPin;
   body.pairs = (body.pairs || []).filter(p => p.primary && p.backup && p.primary !== p.backup);
   try { await api("PUT", "/api/config", body); toast("Configuração salva e aplicada.", "ok"); staticRendered = ""; setTimeout(render, 400); }
   catch (e) { toast(esc(e.message), "crit"); }

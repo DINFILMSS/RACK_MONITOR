@@ -34,10 +34,14 @@ if ("serviceWorker" in navigator && window.isSecureContext) navigator.serviceWor
   try { soundOn = localStorage.getItem("rd_sound") === "1"; } catch (e) { }
   if (soundOn) { soundOn = false; } // navegador exige um clique para liberar áudio
   WHO = await api("GET", "/api/whoami").catch(() => WHO);
-  const loadedVer = WHO.version || "";
+  if (WHO.role === "login") { showLogin(); }
+  document.body.classList.toggle("dirmode", isDirector());
+  const loadedVer = WHO.version || "", loadedRole = WHO.role || "";
   // o monitor foi atualizado (ou trocado de versão): recarrega a página para usar a tela nova
   const verCheck = async () => {
     WHO = await api("GET", "/api/whoami").catch(() => WHO);
+    // senha do painel trocada ou link do diretor desligado: volta para a tela certa
+    if (loadedRole && WHO.role && WHO.role !== loadedRole) { location.reload(); return; }
     if (loadedVer && WHO.version && WHO.version !== loadedVer) {
       toast(`Monitor atualizado para a V${esc(WHO.version)} — recarregando a tela…`, "ok");
       setTimeout(() => location.reload(), 1500);
@@ -45,7 +49,8 @@ if ("serviceWorker" in navigator && window.isSecureContext) navigator.serviceWor
   };
   setInterval(verCheck, 15000);
   window.addEventListener("focus", verCheck);
-  const ev = await api("GET", "/api/events?min=trace").catch(() => []);
+  if (WHO.role === "login") return; // espera a senha
+  const ev = isDirector() ? [] : await api("GET", "/api/events?min=trace").catch(() => []);
   EV = ev;
   route();
   connect();
