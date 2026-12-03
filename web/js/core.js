@@ -120,7 +120,7 @@ async function control(device, action, a = 0, b = 0, name = "", ask = "") {
 
 // ---------------- som ----------------
 function beep(kind = "crit") {
-  if (!soundOn || !audio) return;
+  if (!soundOn || !audio || document.body.classList.contains("solomode")) return;
   const t0 = audio.currentTime;
   const tones = kind === "crit" ? [880, 660, 880, 660] : [740];
   tones.forEach((f, i) => {
@@ -239,6 +239,10 @@ function route() {
   document.querySelectorAll("#nav a").forEach(a => a.classList.toggle("on", a.dataset.v === view || (["report", "resumo", "io"].includes(view) && a.dataset.v === "jobs")));
   document.body.classList.toggle("tallymode", view === "tally" && params.length >= 2);
   document.body.classList.toggle("wallmode", view === "wall" || (view === "relogio" && params[0] === "tela"));
+  // janela destacada do relógio: só o relógio, sem menu, sem avisos e sem som (para compartilhar a tela)
+  const solo = view === "relogio" && params[0] === "janela";
+  document.body.classList.toggle("solomode", solo);
+  document.title = solo ? "RELÓGIO · RACK MONITOR" : "RACK MONITOR BY DON";
   staticRendered = "";
   render();
 }

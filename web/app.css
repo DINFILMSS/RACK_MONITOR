@@ -323,7 +323,7 @@ body.wallmode main{max-width:none}
 .pgrid{display:flex;flex-wrap:wrap;gap:3px}
 .pt{width:22px;height:18px;border-radius:3px;font-size:10px;display:flex;align-items:center;justify-content:center;background:#222;color:#777;font-weight:800}
 .pt.up{background:var(--okd);color:var(--ok)} .pt.dn{background:var(--red);color:#fff;animation:blink 1s steps(2) infinite}
-.clk{display:grid;grid-template-columns:1fr 1.6fr 1fr;gap:14px}
+.clk{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr) minmax(0,1fr);gap:14px}
 .clk>div{background:linear-gradient(180deg,var(--p1),#0d0e11);border:1px solid var(--edge);border-radius:14px;padding:18px;display:flex;flex-direction:column;justify-content:center}
 .clk small{font-size:12px;letter-spacing:.18em;color:var(--mu);font-weight:800}
 .clk-now b{font-size:min(7vw,84px);font-weight:700;line-height:1}
@@ -432,3 +432,19 @@ input[type=checkbox],input[type=radio]{accent-color:var(--brand)}
 .btn.on{background:rgba(43,240,38,.14);border-color:var(--brand);color:var(--brand)}
 .rdmode{gap:6px;align-items:center;margin:4px 0 8px}
 .clk-mode{display:block;margin-top:10px;color:var(--brand);font-size:12px;font-weight:800;letter-spacing:.14em}
+/* janela destacada do relógio (compartilhar a tela) */
+body.solomode #top,body.solomode #nav,body.solomode #toasts,body.solomode #banner{display:none!important}
+body.solomode main{max-width:none;padding:2vmin 2.5vmin}
+body.solomode .clk{gap:1.6vmin}
+body.solomode .clk>div{padding:2vmin}
+body.solomode .clk small{font-size:max(11px,1.5vmin)}
+body.solomode .clk-now b{font-size:min(5vw,11vh)}
+body.solomode .clk-blk b{font-size:min(15vw,30vh)}
+body.solomode .clk-side b{font-size:min(2.4vw,4.5vh)}
+body.solomode .solobar{opacity:.15;transition:opacity .2s;margin-top:1.4vmin}
+body.solomode .solobar:hover,body.solomode .solobar:focus-within{opacity:1}
+body.solomode .rdlist{margin-top:1.4vmin}
+@media(max-width:900px){body.solomode .clk{grid-template-columns:1fr 1fr}body.solomode .clk-blk{grid-column:1/-1;order:-1}body.solomode .clk-blk b,body.solomode .clk-blk b.long{font-size:min(17vw,28vh)}body.solomode .clk-now b{font-size:min(8vw,9vh)}body.solomode .clk-side b{font-size:min(3.6vw,4vh)}}
+.clk-blk b.long{font-size:min(9vw,120px)}
+body.wallmode .clk-blk b.long{font-size:min(10vw,170px)}
+body.solomode .clk-blk b.long{font-size:min(9.5vw,24vh)}
