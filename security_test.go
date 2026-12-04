@@ -114,6 +114,8 @@ func TestPanelLockAndDirector(t *testing.T) {
 		{"diretor: sse", req("GET", "/sse", host, lan, dir, ""), true},
 		{"diretor: muda o roteiro", req("PUT", "/api/rundown", host, lan, dir, "{}"), true},
 		{"diretor: próximo bloco", req("POST", "/api/rundown/next", host, lan, dir, "{}"), true},
+		{"diretor: +1 min", req("POST", "/api/rundown/add?sec=60", host, lan, dir, "{}"), true},
+		{"Companion +1 min", req("GET", "/api/rundown/add?min=1", host, lan, nil, ""), true},
 		{"diretor: estado completo", req("GET", "/api/state", host, lan, dir, ""), false},
 		{"diretor: eventos", req("GET", "/api/events", host, lan, dir, ""), false},
 		{"diretor: comandos", req("POST", "/api/control", host, lan, dir, "{}"), false},

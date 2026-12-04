@@ -1,9 +1,16 @@
-RACK MONITOR BY DON  ·  V2.18
+RACK MONITOR BY DON  ·  V2.19
 =====================================================================
 Monitor de rack de transmissão: ATEM, HyperDeck, VideoHub e qualquer
 equipamento IP. Um único arquivo .exe — sem instalador, sem .NET,
 sem compilação no Windows e SEM ATEM SDK.
 
+
+NOVO NA V2.19 — DAR OU TIRAR TEMPO DO BLOCO NO AR
+---------------------------------------------------------------------
+• RELÓGIO: −1 MIN, +1 MIN, +5 MIN e DEFINIR TEMPO (quanto falta).
+• Funciona pelo link do diretor: ele mesmo dá ou tira tempo.
+• Os horários seguintes se ajustam; blocos com 📌 não saem do lugar.
+• Sem roteiro, DEFINIR vira cronômetro regressivo avulso.
 
 NOVO NA V2.18 — ROTEIRO POR FOTO OU TEXTO
 ---------------------------------------------------------------------

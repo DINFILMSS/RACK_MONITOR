@@ -478,3 +478,7 @@ body.dirmode #nav,body.dirmode #statusPill,body.dirmode #recWatch,body.dirmode #
 .improw .num{min-width:24px}
 .spin{width:18px;height:18px;border:3px solid var(--edge2);border-top-color:var(--brand);border-radius:50%;animation:spin .8s linear infinite;display:inline-block}
 @keyframes spin{to{transform:rotate(360deg)}}
+/* +/− tempo do bloco no ar */
+.clktime{margin-top:10px;gap:8px;align-items:center;flex-wrap:wrap}
+.clktime .btn{min-width:84px;font-size:15px;padding:12px 16px}
+.lftq{flex-wrap:wrap;gap:8px} .lftq .btn{min-width:76px}

@@ -115,8 +115,8 @@ function vClock() {
     <div class="clk-blk ${st}"><small>${cur ? "BLOCO " + (r.current + 1) + "/" + items.length + " · " + esc(cur.title) + (hora && cur.at ? " · " + cur.at : "") : idle.t}</small><b class="num${(cur ? mmss(left) : idle.n).length > 6 ? " long" : ""}">${cur ? mmss(left) : idle.n}</b><span>${cur ? (free ? "tempo no bloco (sem " + (hora ? "hora de fim" : "duração definida") + ")" : left < 0 ? "ESTOURADO" : hora ? "até " + (next ? next.at : r.end) : "restante no bloco") : idle.s}</span></div>
     <div class="clk-side"><div><small>NO AR HÁ</small><b class="num">${started ? mmss(prog) : "--:--"}</b></div><div><small>PRÓXIMO</small><b>${c.nextTxt}</b></div>
       <div><small>RITMO</small><b class="num" style="color:${c.paceColor}">${c.pace}</b></div></div></div>
-    ${solo ? `<div class="row clkbtn solobar">${!started || ended ? `<button class="btn red" onclick="rd('start')">▶ INICIAR</button>` : `<button class="btn" onclick="rd('prev')">◀</button><button class="btn red" onclick="rd('next')">${next ? "PRÓXIMO ▶" : "■ ENCERRAR"}</button>`}<span class="spacer"></span><button class="btn ghost" onclick="soloList()">${soloListOn() ? "ESCONDER" : "MOSTRAR"} LISTA</button><button class="btn ghost" onclick="soloFull()">⛶ TELA CHEIA</button></div>` : `<div class="row clkbtn">${!started || ended ? `<button class="btn red big" onclick="rd('start')">▶ INICIAR PROGRAMA</button>` : `<button class="btn big" onclick="rd('prev')">◀ BLOCO ANTERIOR</button><button class="btn red big" style="flex:1" onclick="rd('next')">${next ? "PRÓXIMO BLOCO ▶ " + esc(next.title) : "■ ENCERRAR PROGRAMA"}</button>`}
-      ${tela ? `<a class="btn ghost" href="#/relogio">SAIR DA TELA CHEIA</a>` : `<a class="btn ghost" href="#/relogio/tela">TELA CHEIA</a>`}<button class="btn" onclick="clockPopout()" title="Abre só o relógio numa janela separada, para compartilhar a tela dele e continuar usando o painel">⧉ DESTACAR</button></div>`}
+    ${solo ? `<div class="row clkbtn solobar">${!started || ended ? `<button class="btn red" onclick="rd('start')">▶ INICIAR</button>` : `<button class="btn" onclick="rd('prev')">◀</button><button class="btn red" onclick="rd('next')">${next ? "PRÓXIMO ▶" : "■ ENCERRAR"}</button>`}${rdTimeBar(c, true)}<span class="spacer"></span><button class="btn ghost" onclick="soloList()">${soloListOn() ? "ESCONDER" : "MOSTRAR"} LISTA</button><button class="btn ghost" onclick="soloFull()">⛶ TELA CHEIA</button></div>` : `<div class="row clkbtn">${!started || ended ? `<button class="btn red big" onclick="rd('start')">▶ INICIAR PROGRAMA</button>` : `<button class="btn big" onclick="rd('prev')">◀ BLOCO ANTERIOR</button><button class="btn red big" style="flex:1" onclick="rd('next')">${next ? "PRÓXIMO BLOCO ▶ " + esc(next.title) : "■ ENCERRAR PROGRAMA"}</button>`}
+      ${tela ? `<a class="btn ghost" href="#/relogio">SAIR DA TELA CHEIA</a>` : `<a class="btn ghost" href="#/relogio/tela">TELA CHEIA</a>`}<button class="btn" onclick="clockPopout()" title="Abre só o relógio numa janela separada, para compartilhar a tela dele e continuar usando o painel">⧉ DESTACAR</button></div>${rdTimeBar(c) ? `<div class="row clktime">${rdTimeBar(c)}</div>` : ""}`}
     ${solo && !soloListOn() ? "" : `<div class="rdlist">${items.map((x, i) => { const st = i < r.current ? "done" : i === r.current && !ended ? "cur" : ""; const lg = (r.log || []).filter(l => l.index === i).pop();
       let late = "";
       if (lg && sc) { const dl = (new Date(lg.at) - sc.at[i]) / 1000; if (Math.abs(dl) >= 15) late = ` <b style="color:${dl > 0 ? "var(--red)" : "var(--warn)"}">${dl > 0 ? "+" : "−"}${mmss(Math.abs(dl))}</b>`; }
@@ -126,7 +126,7 @@ function vClock() {
     staticRendered = "clk";
     rdMode = r.mode === "hora" ? "hora" : ""; rdEnd = r.end || "";
     rdEdit = items.length ? items.map((x, i) => Object.assign({}, x, { _o: i })) : [{ title: "ABERTURA", dur: 120 }, { title: "BLOCO 1", dur: 900 }, { title: "INTERVALO", dur: 300 }].map(x => Object.assign(x, { _o: -1 }));
-    rdWarn = [];
+    rdWarn = []; rdSrvSig = rdSig(r);
     $("#view").innerHTML = `<div id="clklive"></div><div class="card" style="margin-top:14px"><h2>ROTEIRO (RUNDOWN) DESTE JOB <span class="r">${isDirector() ? "" : `<button class="btn" onclick="rdCopy()" title="Copiar blocos e tempos do roteiro de um job anterior">⧉ COPIAR DE OUTRO DIA</button>`}<button class="btn" onclick="rdImport()" title="Montar o roteiro a partir de uma foto do roteiro impresso ou de um texto colado">📷 FOTO / TEXTO</button><button class="btn" onclick="rdAdd()">+ BLOCO</button><button class="btn red" onclick="rdSave()">SALVAR ROTEIRO</button></span></h2>
       <div class="row rdmode" id="rdmode"></div>
       <div class="hint" id="rdhint"></div>
@@ -135,6 +135,7 @@ function vClock() {
     if (!items.length) rdAuto(); // grava o roteiro sugerido para o INICIAR já funcionar
   }
   $("#clklive").innerHTML = live;
+  rdSync(r);
   // marca NO AR no editor acompanha o PRÓXIMO (de qualquer aparelho)
   const onAir = started && !ended ? r.current : -1;
   document.querySelectorAll("#rdedit .rdrow").forEach((row, j) => row.classList.toggle("onair", onAir >= 0 && rdEdit[j] && rdEdit[j]._o === onAir));
@@ -146,7 +147,7 @@ function drawRd(skipSave) {
   $("#rdhint").innerHTML = (hora
     ? `<b>HORA DO DIA:</b> cada bloco tem a hora em que entra (20:15, 2015 ou 20h15). <b>Ajusta sozinho:</b> arraste pelo ⠿ (ou ↑ ↓), mude uma duração, insira (＋) ou apague um bloco e os horários seguintes andam juntos. Mudar a hora de um bloco empurra os de depois. <b>📌 hora fixa</b>: o bloco não sai do horário (intervalo, link ao vivo); o bloco antes dele estica ou encolhe. Fim vazio = último bloco conta para cima.`
     : `<b>DURAÇÃO:</b> duração vazia = cronômetro livre (conta para cima). Arraste pelo ⠿ (ou ↑ ↓) para mudar a ordem; ＋ insere um bloco logo abaixo.`) +
-    ` <b style="color:var(--ok)">Salva sozinho</b> a cada alteração — dá para mexer com o programa no ar: o bloco no ar continua o mesmo. Cada início de bloco vira um MARCADOR com o timecode dos gravadores (entra na EDL e nos relatórios). ${isDirector() ? "" : `Stream Deck: GET <code>http://${esc(location.hostname)}:${location.port || 80}/api/rundown/next</code> (também <code>start</code>, <code>prev</code>).`}`;
+    ` <b style="color:var(--ok)">Salva sozinho</b> a cada alteração — dá para mexer com o programa no ar: o bloco no ar continua o mesmo. Cada início de bloco vira um MARCADOR com o timecode dos gravadores (entra na EDL e nos relatórios). ${isDirector() ? "" : `Stream Deck: GET <code>http://${esc(location.hostname)}:${location.port || 80}/api/rundown/next</code> (também <code>start</code>, <code>prev</code>; mais tempo: <code>add?min=1</code>, <code>add?min=-1</code>, <code>left?min=5</code>).`}`;
   const durs = rdDurs(rdEdit, rdMode, rdEnd);
   const R = S.rundown || {}, live = R.current >= 0 && !valid(R.ended) ? R.current : -1;
   const n = rdEdit.length;
@@ -405,14 +406,64 @@ window.rdSave = async (quiet) => {
   const keep = (rdEdit || []).filter(x => x.title.trim());
   const items = keep.map(x => ({ title: x.title, dur: x.dur || 0, at: x.at || "", fix: x.fix || "" }));
   const remap = keep.map(x => x._o ?? -1);
+  rdSaving = true;
   try {
     await api("PUT", "/api/rundown", { mode: rdMode, end: rdEnd, items, remap });
     (rdEdit || []).forEach(x => { x._o = -1; }); keep.forEach((x, i) => { x._o = i; });
     if (!quiet) toast("Roteiro salvo.", "ok");
-  } catch (e) { toast(esc(e.message), "crit"); }
+  } catch (e) { toast(esc(e.message), "crit"); } finally { rdSaving = false; }
 };
-let rdT = 0;
-function rdAuto() { clearTimeout(rdT); rdT = setTimeout(() => rdSave(true), 400); }
+let rdT = 0, rdSaving = false, rdSrvSig = null;
+function rdAuto() { clearTimeout(rdT); rdT = setTimeout(() => { rdT = 0; rdSave(true); }, 400); }
+const rdSig = r => JSON.stringify([r.mode || "", r.end || "", (r.items || []).map(x => [x.title, x.dur, x.at || "", x.fix || ""])]);
+// o roteiro mudou no servidor (+/− tempo, diretor, outro aparelho): o editor acompanha,
+// a não ser que alguém esteja digitando nele aqui (aí espera e confere de novo)
+function rdSync(r) {
+  const sig = rdSig(r);
+  if (sig === rdSrvSig || !rdEdit || !$("#rdedit")) return;
+  const a = document.activeElement;
+  if (rdT || rdSaving || (a && a.closest && a.closest("#rdedit,#rdmode"))) return;
+  rdSrvSig = sig;
+  rdMode = r.mode === "hora" ? "hora" : ""; rdEnd = r.end || "";
+  rdEdit = (r.items || []).map((x, i) => Object.assign({}, x, { _o: i }));
+  rdWarn = [];
+  drawRd(true);
+}
+// +/− tempo no bloco no ar e DEFINIR quanto falta (também cronômetro avulso)
+const rdIsDefault = it => it.length === 3 && it[0].title === "ABERTURA" && it[0].dur === 120 && !it[0].at && it[1].title === "BLOCO 1" && it[1].dur === 900 && !it[1].at && it[2].title === "INTERVALO" && it[2].dur === 300 && !it[2].at;
+function rdTimeBar(c, solo) {
+  const run = c.cur && !c.ended;
+  if (!run) return !c.started || c.ended ? (!c.items.length || rdIsDefault(c.items) ? `<button class="btn" onclick="rdLeftBox()" title="Contagem regressiva avulsa, sem roteiro">⏱ CRONÔMETRO</button>` : "") : "";
+  return `${solo ? "" : `<span class="mu sm">TEMPO DO BLOCO</span>`}<button class="btn" onclick="rdTime('add',-60)" title="Tirar 1 minuto do bloco no ar">−1${solo ? "" : " MIN"}</button><button class="btn" onclick="rdTime('add',60)" title="Dar mais 1 minuto ao bloco no ar">+1${solo ? "" : " MIN"}</button><button class="btn" onclick="rdTime('add',300)" title="Dar mais 5 minutos ao bloco no ar">+5${solo ? "" : " MIN"}</button><button class="btn" onclick="rdLeftBox()" title="Definir quanto falta no bloco no ar">⏱ DEFINIR${solo ? "" : " TEMPO"}</button>`;
+}
+window.rdTime = async (a, sec) => {
+  try {
+    const res = await api("POST", `/api/rundown/${a}?sec=${Math.round(sec)}`);
+    if (res && res.note) toast(esc(res.note), "warn");
+  } catch (e) { toast(esc(e.message), "warn"); }
+};
+// "7" = 7 minutos · "2:30" = 2min30 · "1:00:00" = 1 hora
+const rdParseLeft = v => {
+  v = String(v).trim().replace(",", ".");
+  if (!v) return null;
+  if (v.includes(":")) { const p = v.split(":").map(Number); return p.some(isNaN) ? null : p.reduce((a, x) => a * 60 + x, 0); }
+  const m = parseFloat(v); return isNaN(m) ? null : Math.round(m * 60);
+};
+window.rdLeftBox = () => {
+  const c = rdCalc(), run = c.cur && !c.ended;
+  const b = modal(run ? "DEFINIR TEMPO DO BLOCO" : "CRONÔMETRO", `
+    <div class="mu sm">${run ? `Quanto falta no bloco <b>${esc(c.cur.title)}</b>. ${c.hora ? "Os horários dos blocos seguintes andam juntos (os 📌 ficam)." : "O ritmo do programa leva isso em conta."}` : "Contagem regressiva avulsa, sem roteiro."}</div>
+    <div class="row lftq" style="margin-top:12px">${[1, 2, 3, 5, 10, 15, 20, 30].map(m => `<button class="btn" data-s="${m * 60}">${m} MIN</button>`).join("")}</div>
+    <div class="row" style="margin-top:12px"><input id="lftv" inputmode="decimal" autocomplete="off" placeholder="ex.: 7 ou 2:30" style="width:150px"><button class="btn red" id="lftgo">DEFINIR</button><span class="mu sm">minutos, ou minutos:segundos</span></div>`);
+  const go = async s => {
+    if (s === null || s <= 0) { toast("Digite os minutos (ex.: 7) ou minutos:segundos (ex.: 2:30).", "warn"); return; }
+    closeModal(); await rdTime("left", s);
+  };
+  b.querySelectorAll(".lftq button").forEach(x => x.onclick = () => go(+x.dataset.s));
+  $("#lftgo", b).onclick = () => go(rdParseLeft($("#lftv", b).value));
+  $("#lftv", b).onkeydown = e => { if (e.key === "Enter") go(rdParseLeft(e.target.value)); };
+  setTimeout(() => $("#lftv", b)?.focus(), 50);
+};
 window.rd = async a => {
   try {
     if (a === "start" && rdEdit && rdEdit.length) await rdSave(true); // o que está na tela é o que vale

@@ -1,4 +1,14 @@
-## Novidades da V2.18
+## Novidades da V2.19
+
+- **Mais tempo para o bloco no ar**: no RELÓGIO, embaixo do PRÓXIMO BLOCO, os botões **−1 MIN**, **+1 MIN** e **+5 MIN** tiram ou dão tempo ao bloco que está no ar, e **⏱ DEFINIR TEMPO** diz quanto falta (atalhos de 1 a 30 min, ou digite `7` para 7 minutos e `2:30` para 2min30).
+- Funciona no **link do diretor**: deixe o relógio aberto no notebook dele e ele mesmo vai dando ou tirando tempo. Também aparece na janela destacada (⧉ DESTACAR).
+- Muda o roteiro de verdade: no modo DURAÇÃO a duração do bloco; no modo HORA DO DIA os horários dos blocos seguintes andam juntos. Os blocos com **📌 hora fixa** não saem do lugar (o bloco antes deles encolhe). Se o próximo bloco tiver 📌, aparece um aviso de que o tempo não pode crescer.
+- **⏱ CRONÔMETRO**: sem roteiro montado, o mesmo DEFINIR vira uma contagem regressiva avulsa (palestra, intervalo).
+- Stream Deck/Companion: `GET /api/rundown/add?min=1`, `add?min=-1` e `left?min=5`.
+- O editor do roteiro acompanha as mudanças feitas em outro aparelho (diretor, Stream Deck), em vez de ficar com a versão antiga na tela.
+- Cada ajuste fica registrado na LINHA DO TEMPO (ex.: "+2 min no bloco PAINEL").
+
+## Da V2.18
 
 - **Roteiro por foto**: no editor do roteiro (RELÓGIO), **📷 FOTO / TEXTO → TIRAR OU ESCOLHER FOTO**. Fotografe o rundown impresso (pelo celular também, inclusive pelo link do diretor) e a IA lê os blocos, horários e durações. Ela percebe sozinha se o roteiro é por hora do dia ou por duração e avisa o que ficou ilegível.
 - Antes de usar, aparece a lista para **conferir**: **✓ USAR ESTE ROTEIRO** troca o roteiro, **+ ADICIONAR NO FIM** junta ao que já existe. Depois dá para corrigir qualquer bloco no editor.
