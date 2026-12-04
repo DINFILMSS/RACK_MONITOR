@@ -516,6 +516,20 @@ func (h *Hub) routes(static fs.FS) *http.ServeMux {
 		writeJSON(w, ok())
 	})
 	rdAct := func(w http.ResponseWriter, r *http.Request) {
+		if a := r.PathValue("action"); a == "add" || a == "left" {
+			// ?sec=120 · ?min=2 (Stream Deck: GET /api/rundown/add?min=1)
+			sec, err := strconv.Atoi(r.URL.Query().Get("sec"))
+			if m := r.URL.Query().Get("min"); m != "" {
+				var n int
+				n, err = strconv.Atoi(m)
+				sec = n * 60
+			}
+			if err != nil { httpErr(w, 400, "informe sec ou min"); return }
+			note, err := h.RundownTime(a, sec, originOf(r))
+			if err != nil { httpErr(w, 400, err.Error()); return }
+			writeJSON(w, map[string]any{"ok": true, "note": note})
+			return
+		}
 		if err := h.RundownAction(r.PathValue("action"), originOf(r), nil); err != nil { httpErr(w, 400, err.Error()); return }
 		writeJSON(w, ok())
 	}
